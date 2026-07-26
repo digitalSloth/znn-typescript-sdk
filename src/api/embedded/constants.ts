@@ -43,6 +43,9 @@ export const TOKEN_DOMAIN_REG_EXP: RegExp = RegExp(
     "^([A-Za-z0-9][A-Za-z0-9-]{0,61}[A-Za-z0-9].)+[A-Za-z]{2,}$"
 );
 
+// Multisig
+export const MULTISIG_CREATION_FEE_IN_ZNN: bigint = BigInt(ONE_ZNN);
+
 // Accelerator
 // Mirrors go-zenon's project and phase URL check: an optional http or
 // https scheme, a 2 to 60 character alphanumeric host label, a literal

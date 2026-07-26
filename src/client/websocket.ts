@@ -1,7 +1,7 @@
 import { ErrorCode, Logger } from "../utilities/logger.js";
 import { getChainIdentifier } from "../config.js";
 import { Client as ClientInterface } from "./interfaces.js";
-import { ZnnClientException } from "./errors.js";
+import { mapNodeError } from "./nodeErrors.js";
 import { Client as WebSocketClient } from "rpc-websockets";
 
 const logger = Logger.globalLogger();
@@ -300,7 +300,7 @@ export class WsClient implements ClientInterface {
             // Only an abort leaves a sent request without a reply.
             const outcomeUnknown = abortReason !== undefined && error === abortReason;
 
-            throw new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);
+            throw mapNodeError(message, code, method, parameters, data, outcomeUnknown);
         } finally {
             clearTimeout(timer);
             this.pendingRequests.delete(abort);
