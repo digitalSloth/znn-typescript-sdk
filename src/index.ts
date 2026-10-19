@@ -15,7 +15,7 @@ export type { PowWorkerOptions, ServePowRequestsOptions } from "./pow/index.js";
 //
 // Client exports
 export type { WsClientOptions, WsCloseListener } from "./client/index.js";
-export { WsClient, WebsocketStatus, ZnnClientException, DEFAULT_REQUEST_TIMEOUT } from "./client/index.js";
+export { WsClient, WebsocketStatus, HttpClient, newClient, ZnnClientException, DEFAULT_REQUEST_TIMEOUT } from "./client/index.js";
 export { Client } from "./client/interfaces.js";
 
 //
@@ -49,6 +49,7 @@ export {
     Pillar as PillarContract,
     Plasma as PlasmaContract,
     Sentinel as SentinelContract,
+    Settlement as SettlementContract,
     Spork as SporkContract,
     Stake as StakeContract,
     Swap as SwapContract,
@@ -63,7 +64,7 @@ export * from "./model/embedded/index.js"
 
 // NoM
 export {
-    BlockTypeEnum, AccountBlockTemplateOptions, AccountBlockTemplate,
+    BlockTypeEnum, AccountBlockTemplate,
     AccountBlockConfirmationDetail, AccountBlock, AccountBlockList,
     AccountHeader,
     AccountInfo, BalanceInfoListItem,
@@ -74,6 +75,7 @@ export {
     ProducerSchedule,
     Token, TokenList
 } from "./model/nom/index.js"
+export type { AccountBlockTemplateOptions } from "./model/nom/index.js"
 
 // Primitives
 export {
@@ -90,6 +92,7 @@ export {
     ACCELERATOR_ADDRESS,
     BRIDGE_ADDRESS,
     HTLC_ADDRESS,
+    SETTLEMENT_ADDRESS,
 
     Hash,
     EMPTY_HASH,
@@ -115,6 +118,11 @@ export {
     PROPOSAL_CREATION_COST_IN_ZNN,
     PROPOSAL_CREATION_COST_IN_ZNN_BASE_UNITS
 } from "./api/embedded/constants.js";
+
+// Settlement
+export * as settlement from "./settlement/index.js";
+export { SettlementApi } from "./api/embedded/settlement.js";
+export type { RegisterDomainParams } from "./api/embedded/settlement.js";
 
 // Stats
 export {
