@@ -67,6 +67,7 @@ export {
     AccountBlockConfirmationDetail, AccountBlock, AccountBlockList,
     AccountHeader,
     AccountInfo, BalanceInfoListItem,
+    StateProof,
     DetailedMomentum, DetailedMomentumList,
     Momentum, MomentumList,
     Token, TokenList
@@ -159,3 +160,6 @@ export type {
     ZnnAccountBlockExceptionCode,
     ZnnAccountBlockExceptionStage,
 } from "./utilities/errors.js";
+
+// State root
+export * as state from "./state/index.js";
