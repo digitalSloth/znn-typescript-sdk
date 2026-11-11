@@ -94,7 +94,8 @@ export function normalizeAccountBlockAmount(
     return value;
 }
 
-function hasCore(value: unknown, size: number): boolean {
+/** Internal. True when `value` has a byte core of exactly `size` bytes. */
+export function hasCore(value: unknown, size: number): boolean {
     const core = (value as { core?: unknown } | null | undefined)?.core;
     return core instanceof Uint8Array && core.length === size;
 }
