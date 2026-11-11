@@ -85,6 +85,12 @@ describe("Crypto", () => {
             expect(Crypto.verify(new Uint8Array(0), message, new Uint8Array(0))).to.equal(false);
         });
 
+        it("should return false for a public key that is not a curve point", () => {
+            const offCurve = Buffer.alloc(32);
+            offCurve[0] = 2; // y = 2 has no matching x on edwards25519
+            expect(Crypto.verify(signature, message, offCurve)).to.equal(false);
+        });
+
         it("should verify the signatures of mainnet account blocks over their hash", () => {
             for (const block of MAINNET.blocks) {
                 const sig = Buffer.from(block.signature, "base64");

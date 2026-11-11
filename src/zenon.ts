@@ -3,6 +3,8 @@ import { SubscribeApi, LedgerApi, StatsApi, EmbeddedApi } from "./api/index.js";
 import { AccountBlockTemplate } from "./model/nom/accountBlock.js";
 import { KeyPair } from "./wallet/index.js";
 import { prepareBlock, send } from "./utilities/block.js";
+import { prepareUnsigned } from "./utilities/unsignedBlock.js";
+import type { AccountBlockPayerIdentity, PreparedUnsignedAccountBlock } from "./utilities/accountBlockSigning.js";
 import { PowWorker, isPowWorkerSupported, type PowWorkerOptions } from "./pow/powWorker.js";
 
 /**
@@ -121,6 +123,27 @@ export class Zenon {
             Zenon.getInstance(),
             transaction,
             currentKeyPair
+        );
+    }
+
+    /**
+     * Prepare a block for an external signer: autofill it for `payer`, set
+     * Plasma or generate PoW exactly as `prepareBlock` does, and hash it,
+     * without signing. Sign the returned `hash` with the payer's key, then
+     * call `attachAccountBlockSignature` and publish the result.
+     *
+     * Unlike `prepareBlock`, `transaction` is not modified; the prepared
+     * block is available as a copy from the returned handle's `block`, and
+     * its `amount` is always a bigint.
+     */
+    async prepareUnsigned(
+        transaction: AccountBlockTemplate,
+        payer: AccountBlockPayerIdentity
+    ): Promise<PreparedUnsignedAccountBlock> {
+        return prepareUnsigned(
+            Zenon.getInstance(),
+            transaction,
+            payer
         );
     }
 

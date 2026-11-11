@@ -95,6 +95,11 @@ describe("Account block signing", () => {
                 () => AccountBlockPayerIdentity.fromPublicKey(publicKey, new Address("z", Buffer.alloc(3))),
                 "INVALID_IDENTITY", "input"
             );
+            // Too long for bech32, so toString() throws.
+            expectAccountBlockError(
+                () => AccountBlockPayerIdentity.fromPublicKey(publicKey, new Address("z", Buffer.alloc(100))),
+                "INVALID_IDENTITY", "input"
+            );
         });
 
         it("rejects a public key that is not 32 bytes", () => {

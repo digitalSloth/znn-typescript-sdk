@@ -10,7 +10,7 @@ import {
     normalizeAccountBlockAmount
 } from "../../src/utilities/accountBlockHash.js";
 import { ZnnAccountBlockException } from "../../src/utilities/errors.js";
-import { AccountBlockTemplate } from "../../src/model/nom/accountBlock.js";
+import { AccountBlockTemplate, AccountBlockTemplateOptions } from "../../src/model/nom/accountBlock.js";
 import { Address, Hash, HashHeight, TokenStandard, ZNN_ZTS } from "../../src/model/primitives/index.js";
 
 const MAINNET = JSON.parse(
@@ -18,7 +18,7 @@ const MAINNET = JSON.parse(
 );
 
 // A template with every preimage field set to a non-default value.
-const makeTemplate = (overrides: Partial<Record<string, any>> = {}) => new AccountBlockTemplate({
+const makeTemplate = (overrides: Record<string, unknown> = {}) => new AccountBlockTemplate({
     version: 1,
     chainIdentifier: 1,
     blockType: 2,
@@ -35,7 +35,7 @@ const makeTemplate = (overrides: Partial<Record<string, any>> = {}) => new Accou
     difficulty: 31500,
     nonce: "0102030405060708",
     ...overrides
-});
+} as AccountBlockTemplateOptions);
 
 // getTxHash output for makeTemplate(), recorded before the serializer moved
 // to its own module. Guards the moved code against any byte change.
@@ -84,7 +84,7 @@ describe("Account block hash", () => {
     });
 
     describe("input validation", () => {
-        const expectInvalid = (overrides: Record<string, any>) => {
+        const expectInvalid = (overrides: Record<string, unknown>) => {
             const template = makeTemplate(overrides);
             let caught: unknown;
             try {

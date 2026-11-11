@@ -138,3 +138,24 @@ export {
     addNumberDecimals,
 } from "./utilities/amounts.js"
 export { Logger, LogLevel } from "./utilities/logger.js";
+
+// Account block hashing, preparation & external signing
+export {
+    computeAccountBlockHash,
+    computeAccountBlockHashBytes,
+} from "./utilities/accountBlockHash.js";
+export type { AccountBlockHashInput } from "./utilities/accountBlockHash.js";
+export {
+    AccountBlockPayerIdentity,
+    PreparedUnsignedAccountBlock,
+    attachAccountBlockSignature,
+    verifyAccountBlockSignature,
+} from "./utilities/accountBlockSigning.js";
+
+// Exceptions
+export { ZnnSDKException } from "./exception.js";
+export { ZnnAccountBlockException } from "./utilities/errors.js";
+export type {
+    ZnnAccountBlockExceptionCode,
+    ZnnAccountBlockExceptionStage,
+} from "./utilities/errors.js";
