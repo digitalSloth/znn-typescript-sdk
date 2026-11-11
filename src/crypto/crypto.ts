@@ -90,8 +90,8 @@ export class Crypto {
      * Returns false for any malformed input; never throws.
      */
     public static verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean {
-        ensureSha512Sync();
-        if (signature.length !== 64 || publicKey.length !== 32) {
+        if (!(signature instanceof Uint8Array) || !(message instanceof Uint8Array) ||
+            !(publicKey instanceof Uint8Array) || signature.length !== 64 || publicKey.length !== 32) {
             return false;
         }
 

@@ -70,6 +70,7 @@ export class AccountBlockPayerIdentity {
     }
 }
 
+let isPrepared: (value: unknown) => value is PreparedUnsignedAccountBlock;
 let constructPrepared: (
     snapshot: AccountBlockTemplate,
     hashBytes: Uint8Array,
@@ -92,6 +93,7 @@ export class PreparedUnsignedAccountBlock {
     static {
         constructPrepared = (snapshot, hashBytes, payer) =>
             new PreparedUnsignedAccountBlock(snapshot, hashBytes, payer);
+        isPrepared = (value) => typeof value === "object" && value !== null && #snapshot in value;
     }
 
     private constructor(snapshot: AccountBlockTemplate, hashBytes: Uint8Array, payer: AccountBlockPayerIdentity) {
@@ -259,9 +261,13 @@ export function attachAccountBlockSignature(
         throw new ZnnAccountBlockException("signature must be 64 bytes", "SIGNATURE_INVALID", "attach");
     }
 
-    const { block, message, publicKey } = source instanceof PreparedUnsignedAccountBlock
+    if (typeof source !== "object" || source === null) {
+        throw attachError("source must be a prepared block or an account block template");
+    }
+    // A brand check rather than instanceof, which a forged prototype passes.
+    const { block, message, publicKey } = isPrepared(source)
         ? { block: source.block, message: source.hash, publicKey: source.publicKey }
-        : resolveTemplate(source);
+        : resolveTemplate(source as AccountBlockTemplate);
 
     if (!Crypto.verify(signature, message, publicKey)) {
         throw new ZnnAccountBlockException(

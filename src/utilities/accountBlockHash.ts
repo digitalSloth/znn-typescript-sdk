@@ -94,10 +94,14 @@ export function normalizeAccountBlockAmount(
     return value;
 }
 
-/** Internal. True when `value` has a byte core of exactly `size` bytes. */
+/**
+ * Internal. True when `value` is a primitive (Hash, Address, TokenStandard)
+ * with a byte core of exactly `size` bytes.
+ */
 export function hasCore(value: unknown, size: number): boolean {
-    const core = (value as { core?: unknown } | null | undefined)?.core;
-    return core instanceof Uint8Array && core.length === size;
+    const primitive = value as { core?: unknown; getBytes?: unknown } | null | undefined;
+    return primitive?.core instanceof Uint8Array && primitive.core.length === size &&
+        typeof primitive.getBytes === "function";
 }
 
 function invalid(message: string): ZnnAccountBlockException {
@@ -132,6 +136,10 @@ function validateHashInput(block: AccountBlockHashInput): void {
         if (!hasCore(value, size)) {
             throw invalid(`${name} must have a ${size}-byte core`);
         }
+    }
+
+    if (typeof block.momentumAcknowledged.getBytes !== "function") {
+        throw invalid("momentumAcknowledged must be a HashHeight");
     }
 
     if (!Buffer.isBuffer(block.data)) {
