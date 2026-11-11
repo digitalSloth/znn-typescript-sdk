@@ -85,6 +85,15 @@ describe("Crypto", () => {
             expect(Crypto.verify(new Uint8Array(0), message, new Uint8Array(0))).to.equal(false);
         });
 
+        it("should return false rather than throw for inputs that are not byte arrays", () => {
+            const notBytes = [null, undefined, new Array(64).fill(0), "00".repeat(64)] as unknown as Uint8Array[];
+            for (const value of notBytes) {
+                expect(Crypto.verify(value, message, publicKey)).to.equal(false);
+                expect(Crypto.verify(signature, value, publicKey)).to.equal(false);
+                expect(Crypto.verify(signature, message, value)).to.equal(false);
+            }
+        });
+
         it("should return false for a public key that is not a curve point", () => {
             const offCurve = Buffer.alloc(32);
             offCurve[0] = 2; // y = 2 has no matching x on edwards25519

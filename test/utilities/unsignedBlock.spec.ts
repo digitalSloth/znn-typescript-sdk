@@ -208,6 +208,31 @@ describe("prepareUnsigned", () => {
             });
         }
 
+        it("rejects a missing template with INVALID_TEMPLATE / input", async () => {
+            await expectRejection(
+                prepareUnsigned(makeZenon(), null as unknown as AccountBlockTemplate, payer()),
+                "INVALID_TEMPLATE", "input"
+            );
+        });
+
+        for (const field of ["version", "chainIdentifier"] as const) {
+            it(`rejects a ${field} cleared after construction with INVALID_TEMPLATE / input`, async () => {
+                const template = sendTemplate();
+                (template as unknown as Record<string, unknown>)[field] = undefined;
+                await expectRejection(prepareUnsigned(makeZenon(), template, payer()), "INVALID_TEMPLATE", "input");
+            });
+        }
+
+        it("rejects a payer that is not an AccountBlockPayerIdentity with INVALID_IDENTITY / input", async () => {
+            const lookalike = { address: keyPair.getAddress(), publicKey: Buffer.alloc(32, 1) };
+            for (const value of [null, lookalike]) {
+                await expectRejection(
+                    prepareUnsigned(makeZenon(), sendTemplate(), value as unknown as AccountBlockPayerIdentity),
+                    "INVALID_IDENTITY", "input"
+                );
+            }
+        });
+
         it("makes no RPC call when a check fails", async () => {
             let called = false;
             const zenon = makeZenon({ ledger: { getFrontierAccountBlock: async () => { called = true; return null; } } });

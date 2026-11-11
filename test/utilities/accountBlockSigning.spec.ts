@@ -263,6 +263,18 @@ describe("Account block signing", () => {
             );
         });
 
+        it("rejects a missing source and a forged handle with typed errors", () => {
+            const signature = Buffer.alloc(64, 1);
+            for (const source of [null, undefined, "block"]) {
+                expectAccountBlockError(
+                    () => attachAccountBlockSignature(source as unknown as AccountBlockTemplate, signature),
+                    "INVALID_TEMPLATE", "attach"
+                );
+            }
+            const forged = Object.create(PreparedUnsignedAccountBlock.prototype) as PreparedUnsignedAccountBlock;
+            expectAccountBlockError(() => attachAccountBlockSignature(forged, signature), "INVALID_TEMPLATE", "attach");
+        });
+
         it("keeps working after the signing KeyPair is cleared", () => {
             const keyPair = makeKeyPair();
             const handle = makeHandle(keyPair);

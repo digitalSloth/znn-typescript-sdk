@@ -123,6 +123,11 @@ describe("Account block hash", () => {
             expectInvalid({ tokenStandard: new TokenStandard(Buffer.alloc(3)) });
         });
 
+        it("rejects plain objects in place of hash primitives", () => {
+            expectInvalid({ previousHash: { core: Buffer.alloc(32) } });
+            expectInvalid({ momentumAcknowledged: { hash: Hash.parse("22".repeat(32)), height: 1 } });
+        });
+
         it("rejects data that is not a Buffer", () => {
             expectInvalid({ data: "hello" });
         });

@@ -4,7 +4,7 @@ import { Hash } from "../model/primitives/hash.js";
 import type { Zenon } from "../zenon.js";
 import { computeAccountBlockHashBytes, hasCore, normalizeAccountBlockAmount } from "./accountBlockHash.js";
 import {
-    type AccountBlockPayerIdentity,
+    AccountBlockPayerIdentity,
     type PreparedUnsignedAccountBlock,
     addressString,
     bytesEqual,
@@ -26,6 +26,22 @@ function isEmptyBytes(value: unknown): boolean {
 
 // Read-only checks on the caller's template, before it is copied.
 function checkTemplate(template: AccountBlockTemplate, payer: AccountBlockPayerIdentity): void {
+    if (!(payer instanceof AccountBlockPayerIdentity)) {
+        throw new ZnnAccountBlockException(
+            "payer must be an AccountBlockPayerIdentity",
+            "INVALID_IDENTITY",
+            "input"
+        );
+    }
+    if (typeof template !== "object" || template === null) {
+        throw invalidInput("template must be an AccountBlockTemplate");
+    }
+    // The copy below would replace a missing value with a default.
+    for (const value of [template.version, template.chainIdentifier]) {
+        if (!Number.isSafeInteger(value) || value < 0) {
+            throw invalidInput("version and chainIdentifier must be non-negative safe integers");
+        }
+    }
     // Core sizes first: address.toString() below throws a bare Error on a bad core.
     if (!hasCore(template.address, 20) || !hasCore(template.toAddress, 20) || !hasCore(template.tokenStandard, 10)) {
         throw invalidInput("address, toAddress or tokenStandard has the wrong core size");
