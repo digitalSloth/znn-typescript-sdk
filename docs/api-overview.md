@@ -165,7 +165,7 @@ All APIs are available on the `zenon` object.
 - `zenon.embedded.sentinel.withdrawQsr()` - Withdraw deposited QSR
 
 ### Settlement
-- `zenon.embedded.settlement.*` - Domains, batches, deposits, contract deployment, withdrawals and executors. See [Settlement](./settlement.md) for the full method list
+- `zenon.embedded.settlement.*` - Domains, batches, deposits, chunked inputs, withdrawals and executors. See [Settlement](./settlement.md) for the full method list
 
 ### Spork
 - `zenon.embedded.spork.getAll(pageIndex, pageSize)` - Get sporks with pagination
