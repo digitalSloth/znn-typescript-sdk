@@ -101,6 +101,53 @@ describe("SettlementKeys", () => {
         expect(SettlementKeys.chunkedInputChunk(1, deployer, hashA, 5n, 2)).to.have.length(1 + 4 + 20 + 32 + 8 + 4);
     });
 
+    it("SettlementKeys has one builder per entry of go-zenon's prefix table", () => {
+        const h = Hash.parse("aa".repeat(32));
+        const a = Address.fromCore(Buffer.concat([Buffer.of(0), Buffer.alloc(19, 0x72)]));
+        // go-zenon vm/embedded/definition/settlement.go, storage key-prefix table.
+        const table: [string, Uint8Array, number][] = [
+            ["domainRecord", SettlementKeys.domainRecord(1), 0x01],
+            ["batchEntry", SettlementKeys.batchEntry(1, 1n), 0x02],
+            ["inputSequenceCursor", SettlementKeys.inputSequenceCursor(1), 0x03],
+            ["receivedInputCounter", SettlementKeys.receivedInputCounter(), 0x04],
+            ["rotationChangedHeight", SettlementKeys.rotationChangedHeight(), 0x05],
+            ["cumulativeDepositTotal", SettlementKeys.cumulativeDepositTotal(1, h), 0x06],
+            ["conservationCounters", SettlementKeys.conservationCounters(1, h), 0x07],
+            ["releaseQueueEntry", SettlementKeys.releaseQueueEntry(1, 1n), 0x08],
+            ["releaseQueueMeta", SettlementKeys.releaseQueueMeta(1), 0x09],
+            ["chunkedInputRecord", SettlementKeys.chunkedInputRecord(1, a, h), 0x0a],
+            ["processedOutbox", SettlementKeys.processedOutbox(h), 0x0b],
+            ["executorSetMember", SettlementKeys.executorSetMember("p"), 0x0c],
+            ["peripheryConfig", SettlementKeys.peripheryConfig(), 0x0d],
+            ["assetRegistry", SettlementKeys.assetRegistry(1, h), 0x0e],
+            ["messageState", SettlementKeys.messageState(h), 0x0f],
+            ["validityKeyRegistry", SettlementKeys.validityKeyRegistry(h), 0x11],
+            ["globalPauseState", SettlementKeys.globalPauseState(), 0x12],
+            ["domainPauseState", SettlementKeys.domainPauseState(1), 0x13],
+            ["escapeHatch", SettlementKeys.escapeHatch(1), 0x14],
+            ["domainConfig", SettlementKeys.domainConfig(1), 0x15],
+            ["assetConfig", SettlementKeys.assetConfig(1, h), 0x16],
+            ["approvedDAModeSet", SettlementKeys.approvedDAModeSet(1), 0x17],
+            ["domainCounter", SettlementKeys.domainCounter(), 0x18],
+            ["pendingFee", SettlementKeys.pendingFee(1n, "p"), 0x19],
+            ["feeEpoch", SettlementKeys.feeEpoch(1n), 0x1a],
+            ["feeCounters", SettlementKeys.feeCounters(), 0x1b],
+            ["chunkedInputChunk", SettlementKeys.chunkedInputChunk(1, a, h, 1n, 1), 0x1c],
+            ["chunkedInputStartQueueEntry", SettlementKeys.chunkedInputStartQueueEntry(1n), 0x1d],
+            ["chunkedInputStartQueueMeta", SettlementKeys.chunkedInputStartQueueMeta(), 0x1e],
+            ["domainInputCounter", SettlementKeys.domainInputCounter(1), 0x1f],
+            ["domainInputOrdinal", SettlementKeys.domainInputOrdinal(1, 1n), 0x20],
+            ["releaseRateLimit", SettlementKeys.releaseRateLimit(1), 0x21],
+            ["batchWithdrawalTotal", SettlementKeys.batchWithdrawalTotal(1, 1n, h), 0x22],
+            ["inputChainHead", SettlementKeys.inputChainHead(1), 0x23],
+            ["timeChallenge", SettlementKeys.timeChallenge("x"), 135],
+        ];
+        for (const [name, built, prefix] of table) {
+            expect(built[0], name).to.equal(prefix);
+        }
+        expect(table.map(([name]) => name).sort()).to.deep.equal(Object.keys(SettlementKeys).sort());
+    });
+
     it("SettlementKeys match go-zenon's key layout", () => {
         const h = Hash.parse("aa".repeat(32));
         const a = Address.fromCore(Buffer.concat([Buffer.of(0), Buffer.alloc(19, 0x72)]));

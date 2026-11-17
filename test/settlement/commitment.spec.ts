@@ -28,9 +28,14 @@ const vectorHex = "0002" + "0001" + "0001"
     + "00".repeat(30) + "012c"
     + "00000000";
 
+// go-zenon implementation/settlement_test.go: phase1CommitmentHex, the
+// protocol_version 1 commitment that Settlement rejects.
+const phase1Hex =
+    "00010001000100010001000100020001000100000001000000000000006400000000000000000000000000000005010101010101010101010101010101010101010101010101010101010101010102020202020202020202020202020202020202020202020202020202020202020303030303030303030303030303030303030303030303030303030303030303040404040404040404040404040404040404040404040404040404040404040405050505050505050505050505050505050505050505050505050505050505050606060606060606060606060606060606060606060606060606060606060606070707070707070707070707070707070707070707070707070707070707070700eeee0000000000000000000000000000000000000000000000003039000000020000000000000000000000000000000000000000000004066318c6318c6318c6000000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000014e66318c6318c6318c60000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000200000000";
+
 const vector = () => Buffer.from(vectorHex, "hex");
-const reject = (bytes: Uint8Array) =>
-    expect(() => decodeBatchCommitment(bytes)).to.throw(SettlementCommitmentError);
+const reject = (bytes: Uint8Array, message?: RegExp) =>
+    expect(() => decodeBatchCommitment(bytes)).to.throw(SettlementCommitmentError, message);
 
 describe("settlement batch commitment decoder", () => {
     it("decodes the go-zenon protocol_version 2 vector", () => {
@@ -80,6 +85,7 @@ describe("settlement batch commitment decoder", () => {
             });
         }
 
+        it("go-zenon's protocol_version 1 commitment", () => reject(Buffer.from(phase1Hex, "hex")));
         it("a one-byte input", () => reject(Uint8Array.of(0)));
         it("an empty input", () => reject(new Uint8Array()));
         it("an empty string", () => reject("" as unknown as Uint8Array));
@@ -94,7 +100,18 @@ describe("settlement batch commitment decoder", () => {
                 const b = vector();
                 b[offset] = value;
                 b.writeUInt32BE(0xffffffff, 223);
-                reject(b);
+                reject(b, /version/);
+            });
+        }
+
+        for (const [name, offset, value] of [
+            ["protocol_version 3", 1, 3], ["damode_version 0", 5, 0],
+        ] as [string, number, number][]) {
+            it(`${name} ahead of a non-empty proofData`, () => {
+                const b = vector();
+                b[offset] = value;
+                b[454] = 1;
+                reject(b, /version/);
             });
         }
     });
