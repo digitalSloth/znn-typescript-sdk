@@ -1,9 +1,9 @@
 export * from "./constants.js";
-export { settlementParamsHash, settlementChallengeKey } from "./params-hash.js";
-export type { SettlementChallengeMethod, SettlementChallengeParams } from "./params-hash.js";
+export { settlementParamsHash, settlementChallengeKey, computeStfSpecHash } from "./params-hash.js";
+export type { SettlementChallengeMethod, SettlementChallengeParams, StfSpecFields } from "./params-hash.js";
 export { assetIdFromZts, ztsFromAssetId, SettlementAssetIdError } from "./asset-id.js";
-export { planDeploy, sendPlasma, MAX_POW_PLASMA } from "./deploy-plan.js";
-export type { DeployPlan, DeployChunk, PeripheryPrices } from "./deploy-plan.js";
+export { planChunkedInput, sendPlasma, MAX_POW_PLASMA } from "./chunked-input-plan.js";
+export type { ChunkedInputPlan, PlannedChunk, PeripheryPrices } from "./chunked-input-plan.js";
 export { SettlementKeys, SettlementStorage, SettlementProofError, stateTreeKey } from "./settlement-storage.js";
 export type { SettlementRead } from "./settlement-storage.js";
 export {

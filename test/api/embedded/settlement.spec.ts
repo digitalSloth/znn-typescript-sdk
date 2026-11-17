@@ -11,8 +11,10 @@ import {
 } from "../../../src/model/primitives/index.js";
 import {
     MaxCallPayload,
-    MaxDeployChunkData,
+    MaxChunkData,
     MaxInputGas,
+    MaxOnChainCommitmentSize,
+    computeStfSpecHash,
     settlementChallengeKey,
     settlementParamsHash,
 } from "../../../src/settlement/index.js";
@@ -28,7 +30,10 @@ const sha3Hash = (data: Uint8Array) => new Hash(Buffer.from(sha3_256(data)));
 const hashOf = (text: string) => sha3Hash(Buffer.from(text));
 
 const ZERO_ADDRESS = Address.parse("z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f");
-const OTHER_ADDRESS = Address.parse("z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp");
+
+// The encoding of go-zenon's runtimeConfigA in the fixture dumper.
+const runtimeConfig = Buffer.from("0001" + "00002000" + "0000000005f5e100" + "00001000" + "00008000" + "00004000"
+    + "0040" + "00000400" + "04" + "0020" + "00040000" + "00", "hex");
 
 const hashA = hashOf("a");
 const hashB = hashOf("b");
@@ -52,10 +57,10 @@ describe("SettlementApi block builders", () => {
             ["Update", () => api.update()],
             ["CollectReward", () => api.collectReward()],
             ["ReleaseWithdrawals", () => api.releaseWithdrawals(7)],
-            ["RegisterExecutor", () => api.registerExecutor("pillar-one", ZERO_ADDRESS)],
-            ["SetPeripheryConfig", () => api.setPeripheryConfig(big1, big2)],
+            ["RegisterExecutor", () => api.registerExecutor(ZERO_ADDRESS)],
+            ["SetPeripheryConfig", () => api.setPeripheryConfig(big1, big2, 60n)],
             ["RegisterDomain", () => api.registerDomain({
-                domainId: 3, domainClass: 0, runtimeKind: 0, stfSpecHash: hashA,
+                domainId: 3, domainClass: 0, runtimeKind: 0, genesisStateRoot: hashA, runtimeConfig,
                 inputSource: 0, execProfile: 2, foreignProfile: 0,
                 profileConfig: bytesA, chainBinding: new Uint8Array(),
                 minExecutors: 2, proposerPolicy: 0,
@@ -69,12 +74,10 @@ describe("SettlementApi block builders", () => {
             ["InitiateEscapeHatch", () => api.initiateEscapeHatch(3)],
             ["Deposit", () => api.deposit(3, hashA, 500000n, ZNN_ZTS, 1n)],
             ["RelayMessage", () => api.relayMessage(3, 9n, bytesA, bytesA)],
-            ["DeployContractStart", () => api.deployContractStart(3, hashA, sha3Hash(bytesA), 40000n, 3, bytesA)],
-            ["DeployContractChunk", () => api.deployContractChunk(3, hashA, 2, sha3Hash(bytesA), bytesA)],
-            ["DeployContractFinalize", () => api.deployContractFinalize(3, hashA, 5n)],
+            ["ChunkedInputStart", () => api.chunkedInputStart(3, hashA, 500000n, hashB, 40000n, 3)],
+            ["ChunkedInputChunk", () => api.chunkedInputChunk(3, hashB, 2, sha3Hash(bytesA), bytesA)],
+            ["ChunkedInputFinalize", () => api.chunkedInputFinalize(3, hashB, 5n)],
             ["CallL2", () => api.callL2(3, hashA, 500000n, bytesA)],
-            ["UpgradeContract", () => api.upgradeContract(3, hashA, hashB, 5n)],
-            ["TransferContractOwnership", () => api.transferContractOwnership(3, hashA, OTHER_ADDRESS)],
             ["BuyStorage", () => api.buyStorage(3, hashA, 1024n, 5n)],
         ];
 
@@ -99,14 +102,22 @@ describe("SettlementApi block builders", () => {
             expect(BigInt(block.amount.toString())).to.equal(99n);
         });
 
-        it("attaches the fee as ZNN on finalize, upgrade and buyStorage", () => {
+        it("attaches the fee as ZNN on finalize and buyStorage", () => {
             for (const block of [
-                api.deployContractFinalize(3, hashA, 77n),
-                api.upgradeContract(3, hashA, hashB, 77n),
+                api.chunkedInputFinalize(3, hashA, 77n),
                 api.buyStorage(3, hashA, 1n, 77n),
             ]) {
                 expect(block.tokenStandard.toString()).to.equal(ZNN_ZTS.toString());
                 expect(BigInt(block.amount.toString())).to.equal(77n);
+            }
+        });
+
+        it("attaches no value on chunkedInputStart and chunkedInputChunk", () => {
+            for (const block of [
+                api.chunkedInputStart(3, hashA, 1n, hashB, 1n, 1),
+                api.chunkedInputChunk(3, hashA, 0, sha3Hash(bytesA), bytesA),
+            ]) {
+                expect(BigInt(block.amount.toString())).to.equal(0n);
             }
         });
 
@@ -117,35 +128,52 @@ describe("SettlementApi block builders", () => {
     });
 
     describe("local validation", () => {
-        it("rejects a plasmaLimit above MaxInputGas", () => {
-            expect(() => api.deposit(3, hashA, MaxInputGas + 1n, ZNN_ZTS, 1n)).to.throw();
-            expect(() => api.callL2(3, hashA, MaxInputGas + 1n, bytesA)).to.throw();
+        const gasCeiling = 0x7fffffffffffffffn;
+
+        it("accepts a plasmaLimit above MaxInputGas up to the gas bound", () => {
+            for (const limit of [MaxInputGas + 1n, gasCeiling - 1n]) {
+                expect(() => api.deposit(3, hashA, limit, ZNN_ZTS, 1n)).to.not.throw();
+                expect(() => api.callL2(3, hashA, limit, bytesA)).to.not.throw();
+            }
+        });
+
+        it("rejects a plasmaLimit at the gas bound", () => {
+            expect(() => api.deposit(3, hashA, gasCeiling, ZNN_ZTS, 1n)).to.throw();
+            expect(() => api.callL2(3, hashA, gasCeiling, bytesA)).to.throw();
+            expect(() => api.chunkedInputStart(3, hashA, gasCeiling, hashB, 1n, 1)).to.throw();
         });
 
         it("rejects a zero deposit amount", () => {
             expect(() => api.deposit(3, hashA, 1n, ZNN_ZTS, 0n)).to.throw();
         });
 
-        it("rejects a payload above MaxCallPayload", () => {
-            expect(() => api.callL2(3, hashA, 1n, new Uint8Array(MaxCallPayload + 1))).to.throw();
-            expect(() => api.callL2(3, hashA, 1n, new Uint8Array(MaxCallPayload))).to.not.throw();
+        it("accepts a callL2 payload up to MaxOnChainCommitmentSize", () => {
+            expect(() => api.callL2(3, hashA, 1n, new Uint8Array(MaxCallPayload + 1))).to.not.throw();
+            expect(() => api.callL2(3, hashA, 1n, new Uint8Array(MaxOnChainCommitmentSize))).to.not.throw();
+            expect(() => api.callL2(3, hashA, 1n, new Uint8Array(MaxOnChainCommitmentSize + 1))).to.throw();
         });
 
-        it("rejects a metadataHash that is not SHA3-256(metadata)", () => {
-            expect(() => api.deployContractStart(3, hashA, hashB, 40000n, 3, bytesA)).to.throw();
+        it("bounds chunkedInputStart totalSize, chunkCount and plasmaLimit", () => {
+            expect(() => api.chunkedInputStart(3, hashA, gasCeiling - 1n, hashB, 0xffffffffn, 279621)).to.not.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, 0xffffffffn + 1n, 279621)).to.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, 0n, 0)).to.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, 40000n, 3)).to.not.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, 40000n, 2)).to.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, 40000n, 4)).to.throw();
+            expect(() => api.chunkedInputStart(3, hashA, 1n, hashB, BigInt(MaxChunkData), 1)).to.not.throw();
         });
 
-        it("rejects a chunkCount that is not ceil(totalSize / MaxDeployChunkData)", () => {
-            const metadataHash = sha3Hash(bytesA);
-            expect(() => api.deployContractStart(3, hashA, metadataHash, 40000n, 2, bytesA)).to.throw();
-            expect(() => api.deployContractStart(3, hashA, metadataHash, 0n, 0, bytesA)).to.throw();
-            expect(() => api.deployContractStart(3, hashA, metadataHash, BigInt(MaxDeployChunkData), 1, bytesA)).to.not.throw();
+        it("accepts chunk data of MaxChunkData bytes and rejects empty, oversized or mis-hashed data", () => {
+            const full = new Uint8Array(MaxChunkData);
+            const big = new Uint8Array(MaxChunkData + 1);
+            expect(() => api.chunkedInputChunk(3, hashA, 0, sha3Hash(full), full)).to.not.throw();
+            expect(() => api.chunkedInputChunk(3, hashA, 0, sha3Hash(big), big)).to.throw();
+            expect(() => api.chunkedInputChunk(3, hashA, 0, sha3Hash(new Uint8Array()), new Uint8Array())).to.throw();
+            expect(() => api.chunkedInputChunk(3, hashA, 0, hashB, bytesA)).to.throw();
         });
 
-        it("rejects chunk data above MaxDeployChunkData or with a wrong chunkHash", () => {
-            const big = new Uint8Array(MaxDeployChunkData + 1);
-            expect(() => api.deployContractChunk(3, hashA, 0, sha3Hash(big), big)).to.throw();
-            expect(() => api.deployContractChunk(3, hashA, 0, hashB, bytesA)).to.throw();
+        it("rejects a zero chunkedInputFinalize fee", () => {
+            expect(() => api.chunkedInputFinalize(3, hashA, 0n)).to.throw();
         });
 
         it("rejects zero bytes in buyStorage and an empty DA mode set", () => {
@@ -155,13 +183,19 @@ describe("SettlementApi block builders", () => {
     });
 });
 
+const specFields = {
+    runtimeKind: 0, genesisStateRoot: hashA, runtimeConfig,
+    domainClass: 0, inputSource: 0, execProfile: 2, foreignProfile: 0,
+    profileConfig: bytesA, chainBinding: new Uint8Array(),
+};
+
 describe("settlement time-challenge hashes", () => {
     const expectHash = (method: string, actual: Hash) =>
         expect(actual.toString()).to.equal(fixture.paramsHashes[method]);
 
     it("matches go-zenon for every challenged method", () => {
         expectHash("RegisterDomain", settlementParamsHash("RegisterDomain", {
-            domainId: 3, stfSpecHash: hashA, minExecutors: 2,
+            ...specFields, domainId: 3, minExecutors: 2,
             withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
         }));
         expectHash("SetDomainConfig", settlementParamsHash("SetDomainConfig", {
@@ -174,11 +208,8 @@ describe("settlement time-challenge hashes", () => {
             domainId: 3, modes: Uint8Array.of(0),
         }));
         expectHash("InitiateEscapeHatch", settlementParamsHash("InitiateEscapeHatch", { domainId: 3 }));
-        expectHash("RegisterExecutor", settlementParamsHash("RegisterExecutor", {
-            pillarName: "pillar-one", executorAddress: ZERO_ADDRESS,
-        }));
         expectHash("SetPeripheryConfig", settlementParamsHash("SetPeripheryConfig", {
-            znnPerByteOfBytecode: big1, znnPerByteOfState: big2,
+            znnPerByteOfPayload: big1, znnPerByteOfState: big2, fallbackDelay: 60n,
         }));
     });
 
@@ -193,7 +224,38 @@ describe("settlement time-challenge hashes", () => {
             .to.equal("SetApprovedDAModes/4");
         expect(settlementChallengeKey("InitiateEscapeHatch", { domainId: 3 })).to.equal("InitiateEscapeHatch");
         expect(settlementChallengeKey("SetPeripheryConfig", {
-            znnPerByteOfBytecode: 1n, znnPerByteOfState: 1n,
+            znnPerByteOfPayload: 1n, znnPerByteOfState: 1n, fallbackDelay: 1n,
         })).to.equal("SetPeripheryConfig");
+    });
+});
+
+describe("computeStfSpecHash", () => {
+    const base = computeStfSpecHash(specFields).toString();
+    const variants: [string, Partial<typeof specFields>][] = [
+        ["runtimeKind", { runtimeKind: 1 }],
+        ["genesisStateRoot", { genesisStateRoot: hashB }],
+        ["runtimeConfig", { runtimeConfig: Buffer.concat([runtimeConfig, Buffer.of(0)]) }],
+        ["domainClass", { domainClass: 1 }],
+        ["inputSource", { inputSource: 1 }],
+        ["execProfile", { execProfile: 0 }],
+        ["foreignProfile", { foreignProfile: 1 }],
+        ["profileConfig", { profileConfig: Uint8Array.of(1) }],
+        ["chainBinding", { chainBinding: Uint8Array.of(1) }],
+    ];
+
+    for (const [field, change] of variants) {
+        it(`changes when ${field} changes`, () => {
+            expect(computeStfSpecHash({ ...specFields, ...change }).toString()).to.not.equal(base);
+        });
+    }
+
+    it("orders the fields and prefixes empty byte fields with a zero length", () => {
+        const hash = computeStfSpecHash({
+            runtimeKind: 1, genesisStateRoot: new Hash(Buffer.alloc(32, 0x11)),
+            domainClass: 2, inputSource: 3, execProfile: 4, foreignProfile: 5,
+            runtimeConfig: new Uint8Array(), profileConfig: new Uint8Array(), chainBinding: new Uint8Array(),
+        });
+        const preimage = Buffer.from("01" + "11".repeat(32) + "00000000" + "02030405" + "00000000" + "00000000", "hex");
+        expect(hash.toString()).to.equal(Buffer.from(sha3_256(preimage)).toString("hex"));
     });
 });

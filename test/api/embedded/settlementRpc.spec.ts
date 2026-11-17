@@ -5,8 +5,8 @@ import {
     SettlementAssetInfo,
     SettlementBatch,
     SettlementBatchList,
-    SettlementDeployRecord,
-    SettlementDeployRecordList,
+    SettlementChunkedInputRecord,
+    SettlementChunkedInputRecordList,
     SettlementDomainInfo,
     SettlementDomainInfoList,
     SettlementExecutorList,
@@ -32,8 +32,8 @@ const models: [string, { fromJson(json: any): { toJson(): any } }][] = [
     ["emptyDomains", SettlementDomainInfoList],
     ["batch", SettlementBatch],
     ["batches", SettlementBatchList],
-    ["deployRecord", SettlementDeployRecord],
-    ["deployRecords", SettlementDeployRecordList],
+    ["chunkedInputRecord", SettlementChunkedInputRecord],
+    ["chunkedInputRecords", SettlementChunkedInputRecordList],
     ["pauseState", SettlementPauseInfo],
     ["peripheryConfig", SettlementPeripheryConfig],
     ["executorSet", SettlementExecutorList],
@@ -45,7 +45,7 @@ const models: [string, { fromJson(json: any): { toJson(): any } }][] = [
     ["emptyChallenges", SettlementTimeChallengeList],
 ];
 
-const DEPLOYER = Address.parse("z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp");
+const CALLER = Address.parse("z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp");
 const HASH = Hash.parse("ab".repeat(32));
 
 describe("Settlement models", () => {
@@ -68,7 +68,7 @@ describe("Settlement models", () => {
         expect(SettlementFeeInfo.fromJson(fixture.feeInfoNoHead).pendingEpochHead).to.equal(null);
 
         expect(SettlementBatch.fromJson(fixture.batch).isFinalized).to.equal(true);
-        expect(SettlementDeployRecord.fromJson(fixture.deployRecord).expiresAtHeight).to.equal(2980);
+        expect(SettlementChunkedInputRecord.fromJson(fixture.chunkedInputRecord).expiresAtHeight).to.equal(2980);
         expect(SettlementTimeChallengeList.fromJson(fixture.timeChallenges).list[0].dueHeight).to.equal(1801);
     });
 
@@ -121,17 +121,17 @@ describe("SettlementApi read RPC", () => {
         expect(client.getLastCall()!.parameters).to.deep.equal([3, 0, 5]);
     });
 
-    it("getDeployRecord and getDeployRecordsByDeployer send the deployer and code hash", async () => {
-        client.setMockResponse("embedded.settlement.getDeployRecord", fixture.deployRecord);
-        await api.getDeployRecord(3, DEPLOYER, HASH);
-        expect(client.getLastCall()!.parameters).to.deep.equal([3, DEPLOYER.toString(), HASH.toString()]);
+    it("getChunkedInputRecord and getChunkedInputRecordsByCaller send the caller and payload hash", async () => {
+        client.setMockResponse("embedded.settlement.getChunkedInputRecord", fixture.chunkedInputRecord);
+        await api.getChunkedInputRecord(3, CALLER, HASH);
+        expect(client.getLastCall()!.parameters).to.deep.equal([3, CALLER.toString(), HASH.toString()]);
 
-        client.setMockResponse("embedded.settlement.getDeployRecord", null);
-        expect(await api.getDeployRecord(3, DEPLOYER, HASH)).to.equal(null);
+        client.setMockResponse("embedded.settlement.getChunkedInputRecord", null);
+        expect(await api.getChunkedInputRecord(3, CALLER, HASH)).to.equal(null);
 
-        client.setMockResponse("embedded.settlement.getDeployRecordsByDeployer", fixture.deployRecords);
-        expect((await api.getDeployRecordsByDeployer(3, DEPLOYER, 0, 20)).count).to.equal(1);
-        expect(client.getLastCall()!.parameters).to.deep.equal([3, DEPLOYER.toString(), 0, 20]);
+        client.setMockResponse("embedded.settlement.getChunkedInputRecordsByCaller", fixture.chunkedInputRecords);
+        expect((await api.getChunkedInputRecordsByCaller(3, CALLER, 0, 20)).count).to.equal(1);
+        expect(client.getLastCall()!.parameters).to.deep.equal([3, CALLER.toString(), 0, 20]);
     });
 
     it("reads network-wide state", async () => {

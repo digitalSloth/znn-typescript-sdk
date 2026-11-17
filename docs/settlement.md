@@ -9,9 +9,9 @@ Settlement is an embedded contract on the Zenon Network of Momentum that anchors
 - **Domain:** a registered execution domain with its own configuration, executors, batches and assets.
 - **Executor:** a pillar-backed account registered to run a domain.
 - **Batch:** a commitment an executor submits for a domain. Reads expose each batch's state. The SDK has no builder for batch submission, because executors submit batches.
-- **Input:** something a user sends to a domain through Settlement: a deposit, an L2 call, or a contract deployment, upgrade, ownership transfer or storage purchase.
+- **Input:** something a user sends to a domain through Settlement: a deposit, an L2 call, a chunked input or a storage purchase.
 - **Outbox and withdrawals:** a domain's withdrawals are registered from its outbox and released from a queue in order.
-- **Periphery:** the prices Settlement charges for contract bytecode and state storage.
+- **Periphery:** the prices Settlement charges for payload bytes and state storage.
 - **Time challenge:** an administrator call that Settlement records first and applies after a delay.
 
 Settlement is gated by a spork. Before it activates, every read RPC returns an empty result instead of an error, and a record that does not exist is `null`.
@@ -42,8 +42,8 @@ try {
 | `getAllDomains(pageIndex, pageSize)` | `SettlementDomainInfoList` |
 | `getBatch(domainId, batchId)` | `SettlementBatch \| null` |
 | `getBatches(domainId, pageIndex, pageSize)` | `SettlementBatchList`, newest first |
-| `getDeployRecord(domainId, deployer, codeHash)` | `SettlementDeployRecord \| null` |
-| `getDeployRecordsByDeployer(domainId, deployer, pageIndex, pageSize)` | `SettlementDeployRecordList` |
+| `getChunkedInputRecord(domainId, caller, payloadHash)` | `SettlementChunkedInputRecord \| null` |
+| `getChunkedInputRecordsByCaller(domainId, caller, pageIndex, pageSize)` | `SettlementChunkedInputRecordList` |
 | `getAssetInfo(domainId, assetId)` | `SettlementAssetInfo \| null` |
 | `getReleaseQueue(domainId, pageIndex, pageSize)` | `SettlementReleaseQueue` |
 | `isOutboxProcessed(outboxId)` | `boolean` |
@@ -77,12 +77,10 @@ await zenon.send(deposit, keyPair);
 |---|---|
 | `deposit(domainId, targetContract, plasmaLimit, token, amount)` | Deposit tokens into a domain. |
 | `callL2(domainId, targetContract, plasmaLimit, payload, token?, amount?)` | Call a contract in a domain. |
-| `deployContractStart`, `deployContractChunk`, `deployContractFinalize` | Deploy a contract in chunks (see below). |
-| `upgradeContract(domainId, contractId, newCodeHash, fee)` | Point a contract at new code. |
-| `transferContractOwnership(domainId, contractId, newOwner)` | The zero address as `newOwner` renounces ownership. |
+| `chunkedInputStart`, `chunkedInputChunk`, `chunkedInputFinalize` | Send a large payload to a contract in chunks (see below). |
 | `buyStorage(domainId, contractId, bytes, fee)` | Buy contract state storage. `fee` is `bytes * znnPerByteOfState`. |
 
-The builders validate their inputs against the protocol limits (`MaxCallPayload`, `MaxInputGas`, `MaxCodeSize` and the rest in the constants) before building the block.
+The builders validate their inputs against the checks Settlement runs at send before building the block. The limits that depend on a domain's `runtimeConfig` (`max_call_payload`, `max_input_gas`, `max_chunked_payload`) are checked by Settlement at the receive, not by the builders.
 
 ### Permissionless methods
 
@@ -97,7 +95,7 @@ The builders validate their inputs against the protocol limits (`MaxCallPayload`
 
 The contract restricts these calls. Several are time-challenged.
 
-`registerDomain`, `setDomainConfig`, `setAssetConfig`, `setApprovedDAModes`, `pause`, `initiateEscapeHatch`, `registerExecutor` and `setPeripheryConfig`.
+`registerDomain`, `setDomainConfig`, `setAssetConfig`, `setApprovedDAModes`, `pause`, `initiateEscapeHatch`, `registerExecutor` and `setPeripheryConfig`. A pillar's producer address sends `registerExecutor(executorAddress)`.
 
 ```typescript
 import { settlement } from 'znn-typescript-sdk';
@@ -106,7 +104,8 @@ const block = zenon.embedded.settlement.registerDomain({
     domainId: 3,
     domainClass: settlement.DomainClass.EXECUTION,
     runtimeKind: settlement.RuntimeKind.WASM,
-    stfSpecHash,
+    genesisStateRoot,
+    runtimeConfig,
     inputSource: settlement.InputSource.L1_NATIVE,
     execProfile: settlement.ExecProfile.ZK_VALIDITY,
     foreignProfile: settlement.ForeignProfile.NONE,
@@ -132,39 +131,39 @@ settlement.settlementChallengeKey('SetDomainConfig', params); // "SetDomainConfi
 settlement.settlementParamsHash('SetDomainConfig', params);
 ```
 
-The supported methods are `RegisterDomain`, `SetDomainConfig`, `SetAssetConfig`, `SetApprovedDAModes`, `InitiateEscapeHatch`, `RegisterExecutor` and `SetPeripheryConfig`.
+The supported methods are `RegisterDomain`, `SetDomainConfig`, `SetAssetConfig`, `SetApprovedDAModes`, `InitiateEscapeHatch` and `SetPeripheryConfig`.
 
 ---
 
-## Deploying a contract
+## Sending a chunked input
 
-A module is deployed in three steps: one start, one send per chunk, and one finalize that carries the bytecode fee. `settlement.planDeploy` does the chunking and pricing.
+A payload too large for one send goes in three steps: one start, one send per chunk, and one finalize that carries the payload fee. `settlement.planChunkedInput` does the chunking and pricing.
 
 ```typescript
-const prices = await zenon.embedded.settlement.getPeripheryConfig(); // znnPerByteOfBytecode
-const plan = settlement.planDeploy(wasmModule, metadata, prices!, availablePlasma);
+const prices = await zenon.embedded.settlement.getPeripheryConfig(); // znnPerByteOfPayload
+const plan = settlement.planChunkedInput(payload, prices!, availablePlasma);
 
 const api = zenon.embedded.settlement;
 await zenon.send(
-    api.deployContractStart(domainId, plan.codeHash, plan.metadataHash, plan.totalSize, plan.chunkCount, metadata),
+    api.chunkedInputStart(domainId, targetContract, plasmaLimit, plan.payloadHash, plan.totalSize, plan.chunkCount),
     keyPair
 );
 for (const chunk of plan.chunks) {
     await zenon.send(
-        api.deployContractChunk(domainId, plan.codeHash, chunk.index, chunk.chunkHash, chunk.data),
+        api.chunkedInputChunk(domainId, plan.payloadHash, chunk.index, chunk.chunkHash, chunk.data),
         keyPair
     );
 }
-await zenon.send(api.deployContractFinalize(domainId, plan.codeHash, plan.fee), keyPair);
+await zenon.send(api.chunkedInputFinalize(domainId, plan.payloadHash, plan.fee), keyPair);
 ```
 
-`DeployPlan` also reports:
+`ChunkedInputPlan` also reports:
 
 - `sendCount`: `chunkCount + 2`.
 - `needsFusedPlasma`: `true` when any send needs more plasma than proof of work can supply (`settlement.MAX_POW_PLASMA`).
 - `qsrPerChunkInFlight` and `chunksInFlight`: how much QSR to fuse, and how many of the largest chunk sends the available plasma covers at once.
 
-Limits: `MaxCodeSize` is 256 KiB, `MaxDeployChunkData` is 15 KiB, `MaxChunkCount` is 18 and `MaxContractMetadataSize` is 256 bytes. A deployment expires after `DeploymentExpiryWindow` (2880) momentums.
+Limits: `MaxChunkData` is 15 KiB. A chunked input expires after `ChunkedInputExpiryWindow` (2880) momentums. The plan does not check the domain's `max_chunked_payload`; Settlement checks it at the start's receive.
 
 ---
 

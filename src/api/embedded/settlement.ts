@@ -6,8 +6,8 @@ import {
     SettlementAssetInfo,
     SettlementBatch,
     SettlementBatchList,
-    SettlementDeployRecord,
-    SettlementDeployRecordList,
+    SettlementChunkedInputRecord,
+    SettlementChunkedInputRecordList,
     SettlementDomainInfo,
     SettlementDomainInfoList,
     SettlementExecutorList,
@@ -20,25 +20,11 @@ import {
 import { AccountBlockTemplate } from "../../model/nom/accountBlock.js";
 import { Settlement as SettlementContract } from "../../embedded/index.js";
 import { arrayify, BytesLike } from "../../utilities/bytes.js";
-import {
-    MaxCallPayload,
-    MaxChunkCount,
-    MaxCodeSize,
-    MaxContractMetadataSize,
-    MaxDeployChunkData,
-    MaxInputGas,
-} from "../../settlement/constants.js";
+import { MaxChunkData, MaxOnChainCommitmentSize } from "../../settlement/constants.js";
+import type { StfSpecFields } from "../../settlement/params-hash.js";
 
-export interface RegisterDomainParams {
+export interface RegisterDomainParams extends StfSpecFields {
     domainId: number;
-    domainClass: number;
-    runtimeKind: number;
-    stfSpecHash: Hash;
-    inputSource: number;
-    execProfile: number;
-    foreignProfile: number;
-    profileConfig: BytesLike;
-    chainBinding: BytesLike;
     minExecutors: number;
     proposerPolicy: number;
     finalityModel: number;
@@ -50,6 +36,13 @@ export interface RegisterDomainParams {
 function assertMax(value: number | bigint, max: number | bigint, name: string): void {
     if (value > max) {
         throw new Error(`${name} must be at most ${max}`);
+    }
+}
+
+// go-zenon IsInputGasInBounds: gas < MaxInt64.
+function assertInputGas(plasmaLimit: bigint): void {
+    if (plasmaLimit >= 0x7fffffffffffffffn) {
+        throw new Error("plasmaLimit must be below 9223372036854775807");
     }
 }
 
@@ -114,35 +107,35 @@ export class SettlementApi extends Api {
         return SettlementBatchList.fromJson(response!);
     }
 
-    async getDeployRecord(
+    async getChunkedInputRecord(
         domainId: number,
-        deployer: Address,
-        codeHash: Hash
-    ): Promise<SettlementDeployRecord | null> {
-        const response = await this.client.sendRequest("embedded.settlement.getDeployRecord", [
+        caller: Address,
+        payloadHash: Hash
+    ): Promise<SettlementChunkedInputRecord | null> {
+        const response = await this.client.sendRequest("embedded.settlement.getChunkedInputRecord", [
             domainId,
-            deployer.toString(),
-            codeHash.toString()
+            caller.toString(),
+            payloadHash.toString()
         ]);
-        return response ? SettlementDeployRecord.fromJson(response) : null;
+        return response ? SettlementChunkedInputRecord.fromJson(response) : null;
     }
 
-    async getDeployRecordsByDeployer(
+    async getChunkedInputRecordsByCaller(
         domainId: number,
-        deployer: Address,
+        caller: Address,
         pageIndex: number = 0,
         pageSize: number = RPC_MAX_PAGE_SIZE
-    ): Promise<SettlementDeployRecordList> {
+    ): Promise<SettlementChunkedInputRecordList> {
         this.validateMin(pageIndex, 0, "pageIndex");
         this.validateMax(pageSize, RPC_MAX_PAGE_SIZE, "pageSize");
 
-        const response = await this.client.sendRequest("embedded.settlement.getDeployRecordsByDeployer", [
+        const response = await this.client.sendRequest("embedded.settlement.getChunkedInputRecordsByCaller", [
             domainId,
-            deployer.toString(),
+            caller.toString(),
             pageIndex,
             pageSize
         ]);
-        return SettlementDeployRecordList.fromJson(response!);
+        return SettlementChunkedInputRecordList.fromJson(response!);
     }
 
     async getPauseState(): Promise<SettlementPauseInfo> {
@@ -212,7 +205,7 @@ export class SettlementApi extends Api {
         token: TokenStandard,
         amount: bigint
     ): AccountBlockTemplate {
-        assertMax(plasmaLimit, MaxInputGas, "plasmaLimit");
+        assertInputGas(plasmaLimit);
         assertPositive(amount, "amount");
 
         return AccountBlockTemplate.callContract(
@@ -236,8 +229,8 @@ export class SettlementApi extends Api {
         amount: bigint = 0n
     ): AccountBlockTemplate {
         const payloadBytes = arrayify(payload);
-        assertMax(plasmaLimit, MaxInputGas, "plasmaLimit");
-        assertMax(payloadBytes.length, MaxCallPayload, "payload length");
+        assertInputGas(plasmaLimit);
+        assertMax(payloadBytes.length, MaxOnChainCommitmentSize, "payload length");
 
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
@@ -252,59 +245,61 @@ export class SettlementApi extends Api {
         );
     }
 
-    deployContractStart(
+    // ZNN 0. Checks of go-zenon ChunkedInputStart.ValidateSendBlock.
+    chunkedInputStart(
         domainId: number,
-        codeHash: Hash,
-        metadataHash: Hash,
+        targetContract: Hash,
+        plasmaLimit: bigint,
+        payloadHash: Hash,
         totalSize: bigint,
-        chunkCount: number,
-        metadata: BytesLike
+        chunkCount: number
     ): AccountBlockTemplate {
-        const metadataBytes = arrayify(metadata);
-        assertMax(metadataBytes.length, MaxContractMetadataSize, "metadata length");
-        assertHashOf(metadataBytes, metadataHash, "metadataHash");
         assertPositive(totalSize, "totalSize");
-        assertMax(totalSize, BigInt(MaxCodeSize), "totalSize");
-        assertMax(chunkCount, MaxChunkCount, "chunkCount");
+        assertMax(totalSize, 0xffffffffn, "totalSize");
+        assertInputGas(plasmaLimit);
 
-        const chunkSize = BigInt(MaxDeployChunkData);
+        const chunkSize = BigInt(MaxChunkData);
         if (BigInt(chunkCount) !== (totalSize + chunkSize - 1n) / chunkSize) {
-            throw new Error("chunkCount must equal ceil(totalSize / MaxDeployChunkData)");
+            throw new Error("chunkCount must equal ceil(totalSize / MaxChunkData)");
         }
 
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
             ZNN_ZTS,
             0n,
-            SettlementContract.abi.encodeFunctionData("DeployContractStart", [
+            SettlementContract.abi.encodeFunctionData("ChunkedInputStart", [
                 domainId,
-                codeHash.getBytes(),
-                metadataHash.getBytes(),
+                targetContract.getBytes(),
+                plasmaLimit,
+                payloadHash.getBytes(),
                 totalSize,
-                chunkCount,
-                metadataBytes
+                chunkCount
             ])
         );
     }
 
-    deployContractChunk(
+    // ZNN 0. Checks of ChunkedInputChunk.ValidateSendBlock.
+    chunkedInputChunk(
         domainId: number,
-        codeHash: Hash,
+        payloadHash: Hash,
         chunkIndex: number,
         chunkHash: Hash,
         chunkData: BytesLike
     ): AccountBlockTemplate {
         const chunkBytes = arrayify(chunkData);
-        assertMax(chunkBytes.length, MaxDeployChunkData, "chunkData length");
+        if (chunkBytes.length === 0) {
+            throw new Error("chunkData must not be empty");
+        }
+        assertMax(chunkBytes.length, MaxChunkData, "chunkData length");
         assertHashOf(chunkBytes, chunkHash, "chunkHash");
 
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
             ZNN_ZTS,
             0n,
-            SettlementContract.abi.encodeFunctionData("DeployContractChunk", [
+            SettlementContract.abi.encodeFunctionData("ChunkedInputChunk", [
                 domainId,
-                codeHash.getBytes(),
+                payloadHash.getBytes(),
                 chunkIndex,
                 chunkHash.getBytes(),
                 chunkBytes
@@ -312,48 +307,17 @@ export class SettlementApi extends Api {
         );
     }
 
-    // `fee` is the ZNN attached to the send: totalSize * znnPerByteOfBytecode.
-    deployContractFinalize(domainId: number, codeHash: Hash, fee: bigint): AccountBlockTemplate {
+    // `fee` is the ZNN attached to the send: totalSize * znnPerByteOfPayload.
+    chunkedInputFinalize(domainId: number, payloadHash: Hash, fee: bigint): AccountBlockTemplate {
+        assertPositive(fee, "fee");
+
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
             ZNN_ZTS,
             fee,
-            SettlementContract.abi.encodeFunctionData("DeployContractFinalize", [
+            SettlementContract.abi.encodeFunctionData("ChunkedInputFinalize", [
                 domainId,
-                codeHash.getBytes()
-            ])
-        );
-    }
-
-    // `fee` is the ZNN attached to the send, priced like deployContractFinalize.
-    upgradeContract(
-        domainId: number,
-        contractId: Hash,
-        newCodeHash: Hash,
-        fee: bigint
-    ): AccountBlockTemplate {
-        return AccountBlockTemplate.callContract(
-            SETTLEMENT_ADDRESS,
-            ZNN_ZTS,
-            fee,
-            SettlementContract.abi.encodeFunctionData("UpgradeContract", [
-                domainId,
-                contractId.getBytes(),
-                newCodeHash.getBytes()
-            ])
-        );
-    }
-
-    // The zero address as `newOwner` renounces ownership.
-    transferContractOwnership(domainId: number, contractId: Hash, newOwner: Address): AccountBlockTemplate {
-        return AccountBlockTemplate.callContract(
-            SETTLEMENT_ADDRESS,
-            ZNN_ZTS,
-            0n,
-            SettlementContract.abi.encodeFunctionData("TransferContractOwnership", [
-                domainId,
-                contractId.getBytes(),
-                newOwner.toString()
+                payloadHash.getBytes()
             ])
         );
     }
@@ -435,7 +399,8 @@ export class SettlementApi extends Api {
                 params.domainId,
                 params.domainClass,
                 params.runtimeKind,
-                params.stfSpecHash.getBytes(),
+                params.genesisStateRoot.getBytes(),
+                arrayify(params.runtimeConfig),
                 params.inputSource,
                 params.execProfile,
                 params.foreignProfile,
@@ -521,26 +486,31 @@ export class SettlementApi extends Api {
         );
     }
 
-    registerExecutor(pillarName: string, executorAddress: Address): AccountBlockTemplate {
+    // Sent by a pillar's producer address; registers or replaces that pillar's executor.
+    registerExecutor(executorAddress: Address): AccountBlockTemplate {
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
             ZNN_ZTS,
             0n,
             SettlementContract.abi.encodeFunctionData("RegisterExecutor", [
-                pillarName,
                 executorAddress.toString()
             ])
         );
     }
 
-    setPeripheryConfig(znnPerByteOfBytecode: bigint, znnPerByteOfState: bigint): AccountBlockTemplate {
+    setPeripheryConfig(
+        znnPerByteOfPayload: bigint,
+        znnPerByteOfState: bigint,
+        fallbackDelay: bigint
+    ): AccountBlockTemplate {
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
             ZNN_ZTS,
             0n,
             SettlementContract.abi.encodeFunctionData("SetPeripheryConfig", [
-                znnPerByteOfBytecode,
-                znnPerByteOfState
+                znnPerByteOfPayload,
+                znnPerByteOfState,
+                fallbackDelay
             ])
         );
     }

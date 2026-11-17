@@ -36,9 +36,7 @@ export class SettlementDomainPauseState extends Model {
 export class SettlementInputCursor extends Model {
     constructor(
         public consumedInputCount: number,
-        public nextBatchId: number,
-        public recordsSweptThrough: number,
-        public sweptInputCount: number
+        public nextBatchId: number
     ) {
         super()
     }
@@ -46,9 +44,7 @@ export class SettlementInputCursor extends Model {
     static fromJson(json: {[key: string]: any}): SettlementInputCursor {
         return new SettlementInputCursor(
             json.consumedInputCount,
-            json.nextBatchId,
-            json.recordsSweptThrough,
-            json.sweptInputCount
+            json.nextBatchId
         );
     }
 }
@@ -69,6 +65,8 @@ export class SettlementDomainInfo extends Model {
         public domainClass: number,
         public runtimeKind: number,
         public stfSpecHash: Hash,
+        public genesisStateRoot: Hash,
+        public runtimeConfig: Buffer,
         public inputSource: number,
         public execProfile: number,
         public foreignProfile: number,
@@ -78,12 +76,15 @@ export class SettlementDomainInfo extends Model {
         public proposerPolicy: number,
         public finalityModel: number,
         public status: number,
+        public backlogSinceHeight: number,
+        public activationHeight: number,
         public withdrawalDelay: number,
         public runtimeUpgradeDelay: number,
         public approvedDAModes: Array<number>,
         public pauseState: SettlementPauseState | null,
         public inputCursor: SettlementInputCursor | null,
         public receivedInputCount: number,
+        public inputChainHead: Hash,
         public escapeHatch: SettlementEscapeHatch | null
     ) {
         super()
@@ -95,6 +96,8 @@ export class SettlementDomainInfo extends Model {
             json.domainClass,
             json.runtimeKind,
             Hash.parse(json.stfSpecHash),
+            Hash.parse(json.genesisStateRoot),
+            bytes(json.runtimeConfig),
             json.inputSource,
             json.execProfile,
             json.foreignProfile,
@@ -104,12 +107,15 @@ export class SettlementDomainInfo extends Model {
             json.proposerPolicy,
             json.finalityModel,
             json.status,
+            json.backlogSinceHeight,
+            json.activationHeight,
             json.withdrawalDelay,
             json.runtimeUpgradeDelay,
             json.approvedDAModes ?? [],
             json.pauseState ? SettlementPauseState.fromJson(json.pauseState) : null,
             json.inputCursor ? SettlementInputCursor.fromJson(json.inputCursor) : null,
             json.receivedInputCount,
+            Hash.parse(json.inputChainHead),
             json.escapeHatch ? SettlementEscapeHatch.fromJson(json.escapeHatch) : null
         );
     }
@@ -140,9 +146,7 @@ export class SettlementBatch extends Model {
         public lastInputSeq: number,
         public preStateRoot: Hash,
         public postStateRoot: Hash,
-        public inputRoot: Hash,
         public receiptRoot: Hash,
-        public eventRoot: Hash,
         public outboxRoot: Hash,
         public daHash: Hash,
         public daMode: number,
@@ -150,6 +154,7 @@ export class SettlementBatch extends Model {
         public submittedAtHeight: number,
         public finalizeAtHeight: number,
         public assetFlowSummary: Buffer,
+        public feeTotal: bigint,
         public proofData: Buffer,
         public state: number,
         // Evaluated at the frontier; the stored `state` is not the authority on finality.
@@ -167,9 +172,7 @@ export class SettlementBatch extends Model {
             json.lastInputSeq,
             Hash.parse(json.preStateRoot),
             Hash.parse(json.postStateRoot),
-            Hash.parse(json.inputRoot),
             Hash.parse(json.receiptRoot),
-            Hash.parse(json.eventRoot),
             Hash.parse(json.outboxRoot),
             Hash.parse(json.daHash),
             json.daMode,
@@ -177,6 +180,7 @@ export class SettlementBatch extends Model {
             json.submittedAtHeight,
             json.finalizeAtHeight,
             bytes(json.assetFlowSummary),
+            BigInt(json.feeTotal),
             bytes(json.proofData),
             json.state,
             json.isFinalized
@@ -200,12 +204,13 @@ export class SettlementBatchList extends Model {
     }
 }
 
-export class SettlementDeployRecord extends Model {
+export class SettlementChunkedInputRecord extends Model {
     constructor(
         public domainId: number,
-        public deployer: Address,
-        public codeHash: Hash,
-        public metadataHash: Hash,
+        public caller: Address,
+        public payloadHash: Hash,
+        public targetContract: Hash,
+        public plasmaLimit: number,
         public totalSize: number,
         public chunkCount: number,
         public startHeight: number,
@@ -217,12 +222,13 @@ export class SettlementDeployRecord extends Model {
         super()
     }
 
-    static fromJson(json: {[key: string]: any}): SettlementDeployRecord {
-        return new SettlementDeployRecord(
+    static fromJson(json: {[key: string]: any}): SettlementChunkedInputRecord {
+        return new SettlementChunkedInputRecord(
             json.domainId,
-            Address.parse(json.deployer),
-            Hash.parse(json.codeHash),
-            Hash.parse(json.metadataHash),
+            Address.parse(json.caller),
+            Hash.parse(json.payloadHash),
+            Hash.parse(json.targetContract),
+            json.plasmaLimit,
             json.totalSize,
             json.chunkCount,
             json.startHeight,
@@ -233,18 +239,18 @@ export class SettlementDeployRecord extends Model {
     }
 }
 
-export class SettlementDeployRecordList extends Model {
+export class SettlementChunkedInputRecordList extends Model {
     constructor(
         public count: number,
-        public list: Array<SettlementDeployRecord>
+        public list: Array<SettlementChunkedInputRecord>
     ) {
         super()
     }
 
-    static fromJson(json: {[key: string]: any}): SettlementDeployRecordList {
-        return new SettlementDeployRecordList(
+    static fromJson(json: {[key: string]: any}): SettlementChunkedInputRecordList {
+        return new SettlementChunkedInputRecordList(
             json.count,
-            (json.list ?? []).map(SettlementDeployRecord.fromJson)
+            (json.list ?? []).map(SettlementChunkedInputRecord.fromJson)
         );
     }
 }
@@ -267,16 +273,18 @@ export class SettlementPauseInfo extends Model {
 
 export class SettlementPeripheryConfig extends Model {
     constructor(
-        public znnPerByteOfBytecode: bigint,
-        public znnPerByteOfState: bigint
+        public znnPerByteOfPayload: bigint,
+        public znnPerByteOfState: bigint,
+        public fallbackDelay: number
     ) {
         super()
     }
 
     static fromJson(json: {[key: string]: any}): SettlementPeripheryConfig {
         return new SettlementPeripheryConfig(
-            BigInt(json.znnPerByteOfBytecode),
-            BigInt(json.znnPerByteOfState)
+            BigInt(json.znnPerByteOfPayload),
+            BigInt(json.znnPerByteOfState),
+            json.fallbackDelay
         );
     }
 }
@@ -286,7 +294,9 @@ export class SettlementExecutor extends Model {
         public pillarName: string,
         public executorAddress: Address,
         public registrationHeight: number,
-        public status: number
+        public status: number,
+        public timedOut: boolean,
+        public timedOutEpoch: number
     ) {
         super()
     }
@@ -296,7 +306,9 @@ export class SettlementExecutor extends Model {
             json.pillarName,
             Address.parse(json.executorAddress),
             json.registrationHeight,
-            json.status
+            json.status,
+            json.timedOut,
+            json.timedOutEpoch
         );
     }
 }
