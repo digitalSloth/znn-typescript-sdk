@@ -1,12 +1,23 @@
 import { sha3_256 } from "@noble/hashes/sha3";
 import { arrayify, BytesLike, concat } from "../utilities/bytes.js";
-import { Address } from "../model/primitives/address.js";
 import { Hash } from "../model/primitives/hash.js";
 
+/** The DomainRecord fields the derived stfSpecHash covers. */
+export interface StfSpecFields {
+    runtimeKind: number;
+    genesisStateRoot: Hash;
+    runtimeConfig: BytesLike;
+    domainClass: number;
+    inputSource: number;
+    execProfile: number;
+    foreignProfile: number;
+    profileConfig: BytesLike;
+    chainBinding: BytesLike;
+}
+
 export interface SettlementChallengeParams {
-    RegisterDomain: {
+    RegisterDomain: StfSpecFields & {
         domainId: number;
-        stfSpecHash: Hash;
         minExecutors: number;
         withdrawalDelay: bigint;
         runtimeUpgradeDelay: bigint;
@@ -28,13 +39,10 @@ export interface SettlementChallengeParams {
     InitiateEscapeHatch: {
         domainId: number;
     };
-    RegisterExecutor: {
-        pillarName: string;
-        executorAddress: Address;
-    };
     SetPeripheryConfig: {
-        znnPerByteOfBytecode: bigint;
+        znnPerByteOfPayload: bigint;
         znnPerByteOfState: bigint;
+        fallbackDelay: bigint;
     };
 }
 
@@ -67,6 +75,31 @@ function u256(value: bigint): Uint8Array {
 }
 
 /**
+ * The stfSpecHash Settlement derives for a domain, mirroring go-zenon
+ * DomainRecord.ComputeStfSpecHash.
+ */
+export function computeStfSpecHash(fields: StfSpecFields): Hash {
+    const runtimeConfig = arrayify(fields.runtimeConfig);
+    const profileConfig = arrayify(fields.profileConfig);
+    const chainBinding = arrayify(fields.chainBinding);
+    const preimage = concat([
+        u8(fields.runtimeKind),
+        fields.genesisStateRoot.getBytes(),
+        u32(runtimeConfig.length),
+        runtimeConfig,
+        u8(fields.domainClass),
+        u8(fields.inputSource),
+        u8(fields.execProfile),
+        u8(fields.foreignProfile),
+        u32(profileConfig.length),
+        profileConfig,
+        u32(chainBinding.length),
+        chainBinding,
+    ]);
+    return new Hash(Buffer.from(sha3_256(preimage)));
+}
+
+/**
  * The `paramsHash` Settlement records for a time-challenged administrator
  * call, mirroring the per-method hash in go-zenon
  * `vm/embedded/implementation/settlement.go`.
@@ -88,7 +121,7 @@ function paramsPreimage(
             const p = params as SettlementChallengeParams["RegisterDomain"];
             return [
                 u32(p.domainId),
-                p.stfSpecHash.getBytes(),
+                computeStfSpecHash(p).getBytes(),
                 u8(p.minExecutors),
                 u64(p.withdrawalDelay),
                 u64(p.runtimeUpgradeDelay),
@@ -110,13 +143,9 @@ function paramsPreimage(
             const p = params as SettlementChallengeParams["InitiateEscapeHatch"];
             return [u32(p.domainId)];
         }
-        case "RegisterExecutor": {
-            const p = params as SettlementChallengeParams["RegisterExecutor"];
-            return [new TextEncoder().encode(p.pillarName), p.executorAddress.getBytes()];
-        }
         case "SetPeripheryConfig": {
             const p = params as SettlementChallengeParams["SetPeripheryConfig"];
-            return [u256(p.znnPerByteOfBytecode), u256(p.znnPerByteOfState)];
+            return [u256(p.znnPerByteOfPayload), u256(p.znnPerByteOfState), u64(p.fallbackDelay)];
         }
     }
 }
@@ -141,7 +170,6 @@ export function settlementChallengeKey<M extends SettlementChallengeMethod>(
             return `${method}/${p.domainId}/${p.assetId.toString()}`;
         }
         case "InitiateEscapeHatch":
-        case "RegisterExecutor":
         case "SetPeripheryConfig":
             return method;
     }

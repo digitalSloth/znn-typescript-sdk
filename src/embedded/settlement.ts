@@ -8,17 +8,18 @@ export class Settlement extends EmbeddedContract {
 			{"name":"domainId","type":"uint32"}]},
 		{"type":"function","name":"CollectReward","inputs":[]},
 		{"type":"function","name":"RegisterExecutor","inputs":[
-			{"name":"pillarName","type":"string"},
 			{"name":"executorAddress","type":"address"}]},
 		{"type":"function","name":"SetPeripheryConfig","inputs":[
-			{"name":"znnPerByteOfBytecode","type":"uint256"},
-			{"name":"znnPerByteOfState","type":"uint256"}]},
+			{"name":"znnPerByteOfPayload","type":"uint256"},
+			{"name":"znnPerByteOfState","type":"uint256"},
+			{"name":"fallbackDelay","type":"uint64"}]},
 
 		{"type":"function","name":"RegisterDomain","inputs":[
 			{"name":"domainId","type":"uint32"},
 			{"name":"domainClass","type":"uint8"},
 			{"name":"runtimeKind","type":"uint8"},
-			{"name":"stfSpecHash","type":"hash"},
+			{"name":"genesisStateRoot","type":"hash"},
+			{"name":"runtimeConfig","type":"bytes"},
 			{"name":"inputSource","type":"uint8"},
 			{"name":"execProfile","type":"uint8"},
 			{"name":"foreignProfile","type":"uint8"},
@@ -59,35 +60,27 @@ export class Settlement extends EmbeddedContract {
 			{"name":"batchId","type":"uint64"},
 			{"name":"message","type":"bytes"},
 			{"name":"inclusionProof","type":"bytes"}]},
-		{"type":"function","name":"DeployContractStart","inputs":[
+		{"type":"function","name":"ChunkedInputStart","inputs":[
 			{"name":"domainId","type":"uint32"},
-			{"name":"codeHash","type":"hash"},
-			{"name":"metadataHash","type":"hash"},
+			{"name":"targetContract","type":"hash"},
+			{"name":"plasmaLimit","type":"uint64"},
+			{"name":"payloadHash","type":"hash"},
 			{"name":"totalSize","type":"uint64"},
-			{"name":"chunkCount","type":"uint32"},
-			{"name":"metadata","type":"bytes"}]},
-		{"type":"function","name":"DeployContractChunk","inputs":[
+			{"name":"chunkCount","type":"uint32"}]},
+		{"type":"function","name":"ChunkedInputChunk","inputs":[
 			{"name":"domainId","type":"uint32"},
-			{"name":"codeHash","type":"hash"},
+			{"name":"payloadHash","type":"hash"},
 			{"name":"chunkIndex","type":"uint32"},
 			{"name":"chunkHash","type":"hash"},
 			{"name":"chunkData","type":"bytes"}]},
-		{"type":"function","name":"DeployContractFinalize","inputs":[
+		{"type":"function","name":"ChunkedInputFinalize","inputs":[
 			{"name":"domainId","type":"uint32"},
-			{"name":"codeHash","type":"hash"}]},
+			{"name":"payloadHash","type":"hash"}]},
 		{"type":"function","name":"CallL2","inputs":[
 			{"name":"domainId","type":"uint32"},
 			{"name":"targetContract","type":"hash"},
 			{"name":"plasmaLimit","type":"uint64"},
 			{"name":"payload","type":"bytes"}]},
-		{"type":"function","name":"UpgradeContract","inputs":[
-			{"name":"domainId","type":"uint32"},
-			{"name":"contractId","type":"hash"},
-			{"name":"newCodeHash","type":"hash"}]},
-		{"type":"function","name":"TransferContractOwnership","inputs":[
-			{"name":"domainId","type":"uint32"},
-			{"name":"contractId","type":"hash"},
-			{"name":"newOwner","type":"address"}]},
 		{"type":"function","name":"BuyStorage","inputs":[
 			{"name":"domainId","type":"uint32"},
 			{"name":"contractId","type":"hash"},
@@ -97,6 +90,8 @@ export class Settlement extends EmbeddedContract {
 			{"name":"domainClass","type":"uint8"},
 			{"name":"runtimeKind","type":"uint8"},
 			{"name":"stfSpecHash","type":"hash"},
+			{"name":"genesisStateRoot","type":"hash"},
+			{"name":"runtimeConfig","type":"bytes"},
 			{"name":"inputSource","type":"uint8"},
 			{"name":"execProfile","type":"uint8"},
 			{"name":"foreignProfile","type":"uint8"},
@@ -105,7 +100,9 @@ export class Settlement extends EmbeddedContract {
 			{"name":"minExecutors","type":"uint8"},
 			{"name":"proposerPolicy","type":"uint8"},
 			{"name":"finalityModel","type":"uint8"},
-			{"name":"status","type":"uint8"}
+			{"name":"status","type":"uint8"},
+			{"name":"backlogSinceHeight","type":"uint64"},
+			{"name":"activationHeight","type":"uint64"}
 		]},
 
 		{"type":"variable","name":"batchEntry","inputs":[
@@ -114,9 +111,7 @@ export class Settlement extends EmbeddedContract {
 			{"name":"lastInputSeq","type":"uint64"},
 			{"name":"preStateRoot","type":"hash"},
 			{"name":"postStateRoot","type":"hash"},
-			{"name":"inputRoot","type":"hash"},
 			{"name":"receiptRoot","type":"hash"},
-			{"name":"eventRoot","type":"hash"},
 			{"name":"outboxRoot","type":"hash"},
 			{"name":"daHash","type":"hash"},
 			{"name":"daMode","type":"uint8"},
@@ -124,15 +119,14 @@ export class Settlement extends EmbeddedContract {
 			{"name":"submittedAtHeight","type":"uint64"},
 			{"name":"finalizeAtHeight","type":"uint64"},
 			{"name":"assetFlowSummary","type":"bytes"},
+			{"name":"feeTotal","type":"uint256"},
 			{"name":"proofData","type":"bytes"},
 			{"name":"state","type":"uint8"}
 		]},
 
 		{"type":"variable","name":"inputSequenceCursor","inputs":[
 			{"name":"consumedInputCount","type":"uint64"},
-			{"name":"nextBatchId","type":"uint64"},
-			{"name":"recordsSweptThrough","type":"uint64"},
-			{"name":"sweptInputCount","type":"uint64"}
+			{"name":"nextBatchId","type":"uint64"}
 		]},
 
 		{"type":"variable","name":"domainInputCounter","inputs":[
@@ -141,21 +135,21 @@ export class Settlement extends EmbeddedContract {
 
 		{"type":"variable","name":"domainInputOrdinal","inputs":[
 			{"name":"globalInputIndex","type":"uint64"},
-			{"name":"sourceAccountBlockHash","type":"hash"}
+			{"name":"sourceAccountBlockHash","type":"hash"},
+			{"name":"inputChainValueAfter","type":"hash"}
+		]},
+
+		{"type":"variable","name":"inputChainHead","inputs":[
+			{"name":"value","type":"hash"}
 		]},
 
 		{"type":"variable","name":"receivedInputCounter","inputs":[
 			{"name":"count","type":"uint64"}
 		]},
 
-		{"type":"variable","name":"assignedIndexRecord","inputs":[
-			{"name":"assetId","type":"hash"},
-			{"name":"amount","type":"uint256"},
-			{"name":"fee","type":"uint256"}
-		]},
-
 		{"type":"variable","name":"cumulativeDepositTotal","inputs":[
-			{"name":"cumulativeDeposited","type":"uint256"}
+			{"name":"cumulativeDeposited","type":"uint256"},
+			{"name":"cumulativeCredited","type":"uint256"}
 		]},
 
 		{"type":"variable","name":"conservationCounters","inputs":[
@@ -185,26 +179,27 @@ export class Settlement extends EmbeddedContract {
 			{"name":"refundAmount","type":"uint256"}
 		]},
 
-		{"type":"variable","name":"deployRecord","inputs":[
-			{"name":"metadataHash","type":"hash"},
+		{"type":"variable","name":"chunkedInputRecord","inputs":[
+			{"name":"targetContract","type":"hash"},
+			{"name":"plasmaLimit","type":"uint64"},
 			{"name":"totalSize","type":"uint64"},
 			{"name":"chunkCount","type":"uint32"},
 			{"name":"startHeight","type":"uint64"},
 			{"name":"receivedCount","type":"uint32"}
 		]},
 
-		{"type":"variable","name":"deployChunk","inputs":[
+		{"type":"variable","name":"chunkedInputChunk","inputs":[
 			{"name":"chunkHash","type":"hash"}
 		]},
 
-		{"type":"variable","name":"deployStartQueueEntry","inputs":[
+		{"type":"variable","name":"chunkedInputStartQueueEntry","inputs":[
 			{"name":"domainId","type":"uint32"},
-			{"name":"deployer","type":"address"},
-			{"name":"codeHash","type":"hash"},
+			{"name":"caller","type":"address"},
+			{"name":"payloadHash","type":"hash"},
 			{"name":"startHeight","type":"uint64"}
 		]},
 
-		{"type":"variable","name":"deployStartQueueMeta","inputs":[
+		{"type":"variable","name":"chunkedInputStartQueueMeta","inputs":[
 			{"name":"head","type":"uint64"},
 			{"name":"tail","type":"uint64"}
 		]},
@@ -213,12 +208,15 @@ export class Settlement extends EmbeddedContract {
 			{"name":"pillarName","type":"string"},
 			{"name":"executorAddress","type":"address"},
 			{"name":"registrationHeight","type":"uint64"},
-			{"name":"status","type":"uint8"}
+			{"name":"status","type":"uint8"},
+			{"name":"timedOut","type":"bool"},
+			{"name":"timedOutEpoch","type":"uint64"}
 		]},
 
 		{"type":"variable","name":"peripheryConfig","inputs":[
-			{"name":"znnPerByteOfBytecode","type":"uint256"},
-			{"name":"znnPerByteOfState","type":"uint256"}
+			{"name":"znnPerByteOfPayload","type":"uint256"},
+			{"name":"znnPerByteOfState","type":"uint256"},
+			{"name":"fallbackDelay","type":"uint64"}
 		]},
 
 		{"type":"variable","name":"pendingFee","inputs":[
@@ -234,7 +232,8 @@ export class Settlement extends EmbeddedContract {
 			{"name":"totalFeesCollected","type":"uint256"},
 			{"name":"totalFeesBurned","type":"uint256"},
 			{"name":"totalFeesCredited","type":"uint256"},
-			{"name":"totalRewardsCollected","type":"uint256"}
+			{"name":"totalRewardsCollected","type":"uint256"},
+			{"name":"totalFeesAccrued","type":"uint256"}
 		]},
 
 		{"type":"variable","name":"domainConfig","inputs":[

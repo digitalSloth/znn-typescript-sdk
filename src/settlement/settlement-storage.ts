@@ -29,7 +29,7 @@ const TIME_CHALLENGE_PREFIX = 135;
 
 /**
  * Settlement storage keys, one builder per entry of the go-zenon prefix
- * table (`0x01` domain record to `0x22` batch withdrawal total), plus the
+ * table (`0x01` domain record to `0x23` input chain head), plus the
  * time-challenge key. These are contract-local keys; {@link stateTreeKey}
  * turns one into the key of the L1 state tree.
  */
@@ -38,15 +38,14 @@ export const SettlementKeys = {
     batchEntry: (domainId: number, batchId: bigint) => key(0x02, u32(domainId), u64(batchId)),
     inputSequenceCursor: (domainId: number) => key(0x03, u32(domainId)),
     receivedInputCounter: () => key(0x04),
-    assignedIndexRecord: (domainId: number, globalInputIndex: bigint) =>
-        key(0x05, u32(domainId), u64(globalInputIndex)),
+    rotationChangedHeight: () => key(0x05),
     cumulativeDepositTotal: (domainId: number, assetId: Hash) => key(0x06, u32(domainId), assetId.getBytes()),
     conservationCounters: (domainId: number, assetId: Hash) => key(0x07, u32(domainId), assetId.getBytes()),
     releaseQueueEntry: (domainId: number, registrationIndex: bigint) =>
         key(0x08, u32(domainId), u64(registrationIndex)),
     releaseQueueMeta: (domainId: number) => key(0x09, u32(domainId)),
-    deployRecord: (domainId: number, deployer: Address, codeHash: Hash) =>
-        key(0x0a, u32(domainId), deployer.getBytes(), codeHash.getBytes()),
+    chunkedInputRecord: (domainId: number, caller: Address, payloadHash: Hash) =>
+        key(0x0a, u32(domainId), caller.getBytes(), payloadHash.getBytes()),
     processedOutbox: (outboxId: Hash) => key(0x0b, outboxId.getBytes()),
     executorSetMember: (pillarName: string) => key(0x0c, nameHash(pillarName)),
     peripheryConfig: () => key(0x0d),
@@ -63,20 +62,21 @@ export const SettlementKeys = {
     pendingFee: (epoch: bigint, pillarName: string) => key(0x19, u64(epoch), nameHash(pillarName)),
     feeEpoch: (epoch: bigint) => key(0x1a, u64(epoch)),
     feeCounters: () => key(0x1b),
-    deployChunk: (
+    chunkedInputChunk: (
         domainId: number,
-        deployer: Address,
-        codeHash: Hash,
+        caller: Address,
+        payloadHash: Hash,
         startHeight: bigint,
         chunkIndex: number
-    ) => key(0x1c, u32(domainId), deployer.getBytes(), codeHash.getBytes(), u64(startHeight), u32(chunkIndex)),
-    deployStartQueueEntry: (queueIndex: bigint) => key(0x1d, u64(queueIndex)),
-    deployStartQueueMeta: () => key(0x1e),
+    ) => key(0x1c, u32(domainId), caller.getBytes(), payloadHash.getBytes(), u64(startHeight), u32(chunkIndex)),
+    chunkedInputStartQueueEntry: (queueIndex: bigint) => key(0x1d, u64(queueIndex)),
+    chunkedInputStartQueueMeta: () => key(0x1e),
     domainInputCounter: (domainId: number) => key(0x1f, u32(domainId)),
     domainInputOrdinal: (domainId: number, ordinal: bigint) => key(0x20, u32(domainId), u64(ordinal)),
     releaseRateLimit: (domainId: number) => key(0x21, u32(domainId)),
     batchWithdrawalTotal: (domainId: number, batchId: bigint, assetId: Hash) =>
         key(0x22, u32(domainId), u64(batchId), assetId.getBytes()),
+    inputChainHead: (domainId: number) => key(0x23, u32(domainId)),
     timeChallenge: (methodName: string) => key(TIME_CHALLENGE_PREFIX, nameHash(methodName)),
 } as const;
 
