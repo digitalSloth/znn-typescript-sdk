@@ -14,3 +14,12 @@ export {
     outboxProofRoot,
 } from "./withdrawal.js";
 export type { OutboxWithdrawal } from "./withdrawal.js";
+export {
+    RuntimeConfigSize,
+    SettlementRuntimeConfigError,
+    encodeRuntimeConfig,
+    decodeRuntimeConfig,
+} from "./runtime-config.js";
+export type { RuntimeConfig } from "./runtime-config.js";
+export { SettlementCommitmentError, decodeBatchCommitment } from "./commitment.js";
+export type { BatchCommitment, AssetFlowEntry } from "./commitment.js";

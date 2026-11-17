@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { readFileSync } from "node:fs";
+import { sha3_256 } from "@noble/hashes/sha3";
 import { LedgerApi } from "../../src/api/ledger.js";
 import { Settlement as SettlementContract } from "../../src/embedded/index.js";
 import { Address, Hash, SETTLEMENT_ADDRESS } from "../../src/model/primitives/index.js";
@@ -89,7 +90,7 @@ describe("SettlementKeys", () => {
         const prefix = (k: Uint8Array) => k[0];
         expect(prefix(SettlementKeys.domainRecord(1))).to.equal(0x01);
         expect(prefix(SettlementKeys.receivedInputCounter())).to.equal(0x04);
-        expect(prefix(SettlementKeys.deployRecord(1, deployer, hashA))).to.equal(0x0a);
+        expect(prefix(SettlementKeys.chunkedInputRecord(1, deployer, hashA))).to.equal(0x0a);
         expect(prefix(SettlementKeys.processedOutbox(hashA))).to.equal(0x0b);
         expect(prefix(SettlementKeys.peripheryConfig())).to.equal(0x0d);
         expect(prefix(SettlementKeys.globalPauseState())).to.equal(0x12);
@@ -97,7 +98,42 @@ describe("SettlementKeys", () => {
         expect(prefix(SettlementKeys.feeCounters())).to.equal(0x1b);
         expect(prefix(SettlementKeys.batchWithdrawalTotal(1, 2n, hashA))).to.equal(0x22);
         expect(prefix(SettlementKeys.timeChallenge("x"))).to.equal(135);
-        expect(SettlementKeys.deployChunk(1, deployer, hashA, 5n, 2)).to.have.length(1 + 4 + 20 + 32 + 8 + 4);
+        expect(SettlementKeys.chunkedInputChunk(1, deployer, hashA, 5n, 2)).to.have.length(1 + 4 + 20 + 32 + 8 + 4);
+    });
+
+    it("SettlementKeys match go-zenon's key layout", () => {
+        const h = Hash.parse("aa".repeat(32));
+        const a = Address.fromCore(Buffer.concat([Buffer.of(0), Buffer.alloc(19, 0x72)]));
+        const aHex = hex(a.getBytes());
+        const hHex = "aa".repeat(32);
+        const pillarHex = hex(sha3_256(new TextEncoder().encode("pillar-a")));
+        const rows: [string, Uint8Array, string][] = [
+            ["inputSequenceCursor", SettlementKeys.inputSequenceCursor(7), "03" + "00000007"],
+            ["domainInputCounter", SettlementKeys.domainInputCounter(7), "1f" + "00000007"],
+            ["domainInputOrdinal", SettlementKeys.domainInputOrdinal(7, 9n), "20" + "00000007" + "0000000000000009"],
+            ["batchEntry", SettlementKeys.batchEntry(7, 9n), "02" + "00000007" + "0000000000000009"],
+            ["releaseQueueMeta", SettlementKeys.releaseQueueMeta(7), "09" + "00000007"],
+            ["assetConfig", SettlementKeys.assetConfig(7, h), "16" + "00000007" + hHex],
+            ["globalPauseState", SettlementKeys.globalPauseState(), "12"],
+            ["domainPauseState", SettlementKeys.domainPauseState(7), "13" + "00000007"],
+            ["executorSetMember", SettlementKeys.executorSetMember("pillar-a"), "0c" + pillarHex],
+            ["processedOutbox", SettlementKeys.processedOutbox(h), "0b" + hHex],
+            ["domainRecord", SettlementKeys.domainRecord(7), "01" + "00000007"],
+            ["inputChainHead", SettlementKeys.inputChainHead(7), "23" + "00000007"],
+            ["releaseQueueEntry", SettlementKeys.releaseQueueEntry(7, 9n), "08" + "00000007" + "0000000000000009"],
+            ["chunkedInputRecord", SettlementKeys.chunkedInputRecord(7, a, h), "0a" + "00000007" + aHex + hHex],
+            [
+                "chunkedInputChunk",
+                SettlementKeys.chunkedInputChunk(7, a, h, 11n, 3),
+                "1c" + "00000007" + aHex + hHex + "000000000000000b" + "00000003",
+            ],
+            ["chunkedInputStartQueueEntry", SettlementKeys.chunkedInputStartQueueEntry(9n), "1d" + "0000000000000009"],
+            ["chunkedInputStartQueueMeta", SettlementKeys.chunkedInputStartQueueMeta(), "1e"],
+            ["rotationChangedHeight", SettlementKeys.rotationChangedHeight(), "05"],
+        ];
+        for (const [name, got, want] of rows) {
+            expect(hex(got), name).to.equal(want);
+        }
     });
 });
 

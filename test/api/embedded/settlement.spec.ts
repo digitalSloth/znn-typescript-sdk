@@ -14,7 +14,9 @@ import {
     MaxChunkData,
     MaxInputGas,
     MaxOnChainCommitmentSize,
+    StorageFees,
     computeStfSpecHash,
+    encodeRuntimeConfig,
     settlementChallengeKey,
     settlementParamsHash,
 } from "../../../src/settlement/index.js";
@@ -32,8 +34,11 @@ const hashOf = (text: string) => sha3Hash(Buffer.from(text));
 const ZERO_ADDRESS = Address.parse("z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f");
 
 // The encoding of go-zenon's runtimeConfigA in the fixture dumper.
-const runtimeConfig = Buffer.from("0001" + "00002000" + "0000000005f5e100" + "00001000" + "00008000" + "00004000"
-    + "0040" + "00000400" + "04" + "0020" + "00040000" + "00", "hex");
+const runtimeConfig = Buffer.from(encodeRuntimeConfig({
+    maxCallPayload: 8192, maxInputGas: 100_000_000n, maxReturnData: 4096, maxExecutionResult: 32768,
+    maxStateValueSize: 16384, maxEventsPerExecution: 64, maxEventDataSize: 1024, maxTopicsPerEvent: 4,
+    maxOutboxPerExecution: 32, maxChunkedPayload: 262144, storageFees: StorageFees.SETTLEMENT_QUOTA,
+}));
 
 const hashA = hashOf("a");
 const hashB = hashOf("b");

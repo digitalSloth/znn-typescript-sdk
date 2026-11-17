@@ -196,6 +196,8 @@ The `settlement` namespace also exports the helpers go-zenon defines for the con
 |---|---|
 | Asset ids | `assetIdFromZts`, `ztsFromAssetId`, `SettlementAssetIdError` |
 | Withdrawals | `outboxId`, `decodeOutboxWithdrawal`, `outboxProofRoot`, `SettlementWithdrawalError`, `OutboxWithdrawalSize` |
+| Runtime config | `encodeRuntimeConfig`, `decodeRuntimeConfig`, `SettlementRuntimeConfigError`, `RuntimeConfigSize` |
+| Batch commitments | `decodeBatchCommitment`, `SettlementCommitmentError` |
 | Constants | the protocol limits (including `MaxMerkleProofDepth`) and the enumerations: `DomainClass`, `RuntimeKind`, `InputSource`, `ExecProfile`, `ForeignProfile`, `ProposerPolicy`, `FinalityModel`, `DomainStatus`, `BatchState`, `ExecutorStatus`, `PauseScope`, `UpgradePolicy`, `DAMode` |
 
 Enumeration values are the numbers that go on the wire. Only the values the contract accepts are listed, and it refuses any other number.
@@ -213,6 +215,12 @@ const root = settlement.outboxProofRoot(message, proof);       // compare with t
 ```
 
 `decodeOutboxWithdrawal` accepts only the 133-byte kind 1 message Settlement registers: an empty payload, a canonical asset id, a non-zero amount and a recipient that is not an embedded contract. `outboxProofRoot` rejects a proof deeper than `MaxMerkleProofDepth`, a wrong length or a side other than 0 or 1.
+
+### Runtime config and batch commitments
+
+`encodeRuntimeConfig(config)` returns the 40-byte version-1 `runtimeConfig` that `registerDomain` takes, and throws `RangeError` for a field outside its width. `decodeRuntimeConfig(bytes)` reads one back and throws `SettlementRuntimeConfigError` for any length but 40 or any version but 1; it checks no field bound.
+
+`decodeBatchCommitment(bytes)` reads a protocol version 2 batch commitment as `submitBatch` carries it. It applies go-zenon's checks and throws `SettlementCommitmentError` for a wrong version, a malformed asset flow summary, a non-empty `proofData` or trailing bytes.
 
 ---
 
