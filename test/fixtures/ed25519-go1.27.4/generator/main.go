@@ -4,7 +4,7 @@
 // Expected values come from Go only, never from the SDK under test. Run it
 // with the pinned toolchain (see ../README.md):
 //
-//	GOTOOLCHAIN=go1.24.1 go run main.go <ed25519vectors.json> <sign.input.gz> > ../vectors.json
+//	GOTOOLCHAIN=go1.27.4 go run main.go <ed25519vectors.json> <sign.input.gz> > ../vectors.json
 package main
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	wantGoVersion        = "go1.24.1"
+	wantGoVersion        = "go1.27.4"
 	ed25519VectorsSHA256 = "ed3dd0730ec5ef2dbfd629186fbefeb6299cbbf9a6ed94af0478f07291acacca"
 	signInputSHA256      = "ae02ad0b05f2aa54bbc1a90cd87d1733932caa298a243e69d6623f27d1251d5c"
 )
@@ -68,8 +68,8 @@ func main() {
 		GoVersion: runtime.Version(),
 		Sources: []string{
 			"filippo.io/mostly-harmless/ed25519vectors@v0.0.0-20210322192420-30a2d7243a94 ed25519vectors.json sha256:" + ed25519VectorsSHA256,
-			"go1.24.1 (339c903a75c3fe936fb4ed6c355d15e6081d6af3) src/crypto/ed25519/testdata/sign.input.gz sha256:" + signInputSHA256,
-			"go1.24.1 (339c903a75c3fe936fb4ed6c355d15e6081d6af3) src/crypto/ed25519/ed25519_test.go TestMalleability",
+			"go1.27.4 (7b2881024c95a11ddb86663a616340aa3a88b67f) src/crypto/ed25519/testdata/sign.input.gz sha256:" + signInputSHA256,
+			"go1.27.4 (7b2881024c95a11ddb86663a616340aa3a88b67f) src/crypto/ed25519/ed25519_test.go TestMalleability",
 		},
 	}
 

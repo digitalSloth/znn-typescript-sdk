@@ -1,9 +1,9 @@
 {
-  "goVersion": "go1.24.1",
+  "goVersion": "go1.27.4",
   "sources": [
     "filippo.io/mostly-harmless/ed25519vectors@v0.0.0-20210322192420-30a2d7243a94 ed25519vectors.json sha256:ed3dd0730ec5ef2dbfd629186fbefeb6299cbbf9a6ed94af0478f07291acacca",
-    "go1.24.1 (339c903a75c3fe936fb4ed6c355d15e6081d6af3) src/crypto/ed25519/testdata/sign.input.gz sha256:ae02ad0b05f2aa54bbc1a90cd87d1733932caa298a243e69d6623f27d1251d5c",
-    "go1.24.1 (339c903a75c3fe936fb4ed6c355d15e6081d6af3) src/crypto/ed25519/ed25519_test.go TestMalleability"
+    "go1.27.4 (7b2881024c95a11ddb86663a616340aa3a88b67f) src/crypto/ed25519/testdata/sign.input.gz sha256:ae02ad0b05f2aa54bbc1a90cd87d1733932caa298a243e69d6623f27d1251d5c",
+    "go1.27.4 (7b2881024c95a11ddb86663a616340aa3a88b67f) src/crypto/ed25519/ed25519_test.go TestMalleability"
   ],
   "ed25519vectors": [
     {
