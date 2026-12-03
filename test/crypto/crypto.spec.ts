@@ -8,10 +8,10 @@ import { Crypto } from "../../src/crypto/crypto.js";
 const runFile = promisify(execFile);
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-// Verdicts recorded from Go 1.24.1 crypto/ed25519.Verify; see the README
+// Verdicts recorded from Go 1.27.4 crypto/ed25519.Verify; see the README
 // next to the fixture. Expected values never come from this SDK.
 const GO_VECTORS = JSON.parse(
-    readFileSync(new URL("../fixtures/ed25519-go1.24.1/vectors.json", import.meta.url), "utf8")
+    readFileSync(new URL("../fixtures/ed25519-go1.27.4/vectors.json", import.meta.url), "utf8")
 );
 const MAINNET = JSON.parse(
     readFileSync(new URL("../fixtures/mainnet-account-blocks.json", import.meta.url), "utf8")
@@ -123,9 +123,9 @@ describe("Crypto", () => {
             expect(stdout.trim()).to.equal("true");
         });
 
-        describe("parity with Go crypto/ed25519 (go1.24.1)", () => {
+        describe("parity with Go crypto/ed25519 (go1.27.4)", () => {
             it("should load the pinned fixture intact", () => {
-                expect(GO_VECTORS.goVersion).to.equal("go1.24.1");
+                expect(GO_VECTORS.goVersion).to.equal("go1.27.4");
                 expect(GO_VECTORS.ed25519vectors).to.have.length(768);
                 expect(GO_VECTORS.ed25519vectors.filter((v: { goVerify: boolean }) => v.goVerify)).to.have.length(198);
                 expect(GO_VECTORS.signInput).to.have.length(128);
