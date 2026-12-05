@@ -85,6 +85,24 @@ describe("smt-v1-test-vectors", () => {
             expect(() => decodeSmtProof(bad)).to.throw(SmtProofError);
         });
 
+        it("rejects an existing stored sibling overwritten with zero bytes", () => {
+            const vector = suite.vectors.find((item: { id: string }) => item.id === "SMT-004");
+            const proof: ProofVector = vector.expected_inclusion_proof;
+            const root = Hash.parse(vector.expected_root);
+            const path = Hash.parse(proof.key);
+            const value = bytes(proof.value ?? "");
+            const damaged = bytes(proof.serialized);
+            expect(decodeSmtProof(damaged).siblings.size).to.equal(1);
+            expect(verifyProofByPath(root, path, value, damaged)).to.equal(true);
+
+            // Skip the flags, path, leaf hash, bitmap, and sibling count.
+            const siblingStart = 1 + 32 + 32 + 32 + 2;
+            damaged.fill(0, siblingStart, siblingStart + 32);
+            expect(() => decodeSmtProof(damaged)).to.throw(SmtProofError, "zero sibling stored");
+            expect(() => verifyProofByPath(root, path, value, damaged))
+                .to.throw(SmtProofError, "zero sibling stored");
+        });
+
         it("rejects a leaf hash that does not match the value", () => {
             const bad = Uint8Array.from(base);
             bad[base.length - 1] ^= 0x01;
