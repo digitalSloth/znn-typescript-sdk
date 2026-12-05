@@ -122,7 +122,11 @@ export function decodeSmtProof(data: Uint8Array): SmtProof {
         const siblings = new Map<number, Uint8Array>();
         for (let i = 0; i < TREE_DEPTH; i++) {
             if ((bitmap[i >> 3] >> (7 - (i & 7))) & 1) {
-                siblings.set(TREE_DEPTH - 1 - i, r.bytes32());
+                const sibling = r.bytes32();
+                if (isZero(sibling)) {
+                    throw new SmtProofError("zero sibling stored");
+                }
+                siblings.set(TREE_DEPTH - 1 - i, sibling);
             }
         }
 

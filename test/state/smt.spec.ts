@@ -41,6 +41,10 @@ describe("smt-v1-test-vectors", () => {
                 const root = Hash.parse(vector.expected_root);
                 const path = Hash.parse(proof.key);
                 const serialized = bytes(proof.serialized);
+                const decoded = decodeSmtProof(serialized);
+                for (const sibling of decoded.siblings.values()) {
+                    expect(sibling.some((byte) => byte !== 0), "stored sibling is canonical").to.equal(true);
+                }
 
                 if (proof.present) {
                     expect(verifyProofByPath(root, path, bytes(proof.value ?? ""), serialized)).to.equal(true);
