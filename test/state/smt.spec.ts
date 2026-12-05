@@ -41,6 +41,10 @@ describe("smt-v1-test-vectors", () => {
                 const root = Hash.parse(vector.expected_root);
                 const path = Hash.parse(proof.key);
                 const serialized = bytes(proof.serialized);
+                const decoded = decodeSmtProof(serialized);
+                for (const sibling of decoded.siblings.values()) {
+                    expect(sibling.some((byte) => byte !== 0), "stored sibling is canonical").to.equal(true);
+                }
 
                 if (proof.present) {
                     expect(verifyProofByPath(root, path, bytes(proof.value ?? ""), serialized)).to.equal(true);
@@ -79,6 +83,24 @@ describe("smt-v1-test-vectors", () => {
             const bad = Uint8Array.from(base);
             bad[1 + 32 + 32 + 32 + 1] += 1;
             expect(() => decodeSmtProof(bad)).to.throw(SmtProofError);
+        });
+
+        it("rejects an existing stored sibling overwritten with zero bytes", () => {
+            const vector = suite.vectors.find((item: { id: string }) => item.id === "SMT-004");
+            const proof: ProofVector = vector.expected_inclusion_proof;
+            const root = Hash.parse(vector.expected_root);
+            const path = Hash.parse(proof.key);
+            const value = bytes(proof.value ?? "");
+            const damaged = bytes(proof.serialized);
+            expect(decodeSmtProof(damaged).siblings.size).to.equal(1);
+            expect(verifyProofByPath(root, path, value, damaged)).to.equal(true);
+
+            // Skip the flags, path, leaf hash, bitmap, and sibling count.
+            const siblingStart = 1 + 32 + 32 + 32 + 2;
+            damaged.fill(0, siblingStart, siblingStart + 32);
+            expect(() => decodeSmtProof(damaged)).to.throw(SmtProofError, "zero sibling stored");
+            expect(() => verifyProofByPath(root, path, value, damaged))
+                .to.throw(SmtProofError, "zero sibling stored");
         });
 
         it("rejects a leaf hash that does not match the value", () => {
