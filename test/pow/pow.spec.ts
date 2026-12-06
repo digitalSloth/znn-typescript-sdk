@@ -58,4 +58,32 @@ describe("PoW", function () {
         expect(error).to.exist;
         expect(error!.message).to.include("Invalid difficulty");
     });
+
+    it("should reject a hash with non-hex characters", async () => {
+        let error: Error | null = null;
+        try {
+            await generate("zz".repeat(32), 1);
+        } catch (err) {
+            error = err as Error;
+        }
+
+        expect(error).to.exist;
+        expect(error!.message).to.equal("Invalid hash: expected hex characters only");
+    });
+
+    for (const difficulty of [0, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
+        it(`should reject difficulty ${difficulty} for generate and benchmark`, async () => {
+            for (const run of [() => generate("00".repeat(32), difficulty), () => benchmark(difficulty)]) {
+                let error: Error | null = null;
+                try {
+                    await run();
+                } catch (err) {
+                    error = err as Error;
+                }
+
+                expect(error).to.exist;
+                expect(error!.message).to.include("Invalid difficulty: must be a positive integer");
+            }
+        });
+    }
 });
