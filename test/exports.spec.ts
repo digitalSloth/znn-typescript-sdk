@@ -11,6 +11,10 @@ describe("Package exports", () => {
         expect(StatsApi.prototype).to.not.have.property("extraData");
     });
 
+    it("exports the default websocket request timeout", () => {
+        expect(sdk).to.have.property("DEFAULT_REQUEST_TIMEOUT", 30000);
+    });
+
     it("exports the stats models that remain", () => {
         expect(sdk).to.have.property("SyncInfo");
         expect(sdk).to.have.property("NetworkInfo");
