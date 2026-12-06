@@ -10,7 +10,7 @@ import {
     normalizeAccountBlockAmount
 } from "../../src/utilities/accountBlockHash.js";
 import { ZnnAccountBlockException } from "../../src/utilities/errors.js";
-import { AccountBlockTemplate, AccountBlockTemplateOptions } from "../../src/model/nom/accountBlock.js";
+import { AccountBlock, AccountBlockTemplate, AccountBlockTemplateOptions } from "../../src/model/nom/accountBlock.js";
 import { Address, Hash, HashHeight, TokenStandard, ZNN_ZTS } from "../../src/model/primitives/index.js";
 
 const MAINNET = JSON.parse(
@@ -68,6 +68,31 @@ describe("Account block hash", () => {
             }
         });
 
+        it("reproduces mainnet contract receives with zero, one and two descendant blocks", () => {
+            const counts = MAINNET.contractBlocks.map((json: { descendantBlocks: unknown[] }) => json.descendantBlocks.length);
+            expect(counts).to.deep.equal([0, 1, 2]);
+            for (const json of MAINNET.contractBlocks) {
+                const block = AccountBlock.fromJson(json);
+                expect(computeAccountBlockHash(block).toString()).to.equal(json.hash);
+                for (const descendant of block.descendantBlocks) {
+                    expect(computeAccountBlockHash(descendant).toString()).to.equal(descendant.hash.toString());
+                }
+            }
+        });
+
+        it("hashes the descendants in order", () => {
+            const block = AccountBlock.fromJson(MAINNET.contractBlocks[2]);
+            const expected = computeAccountBlockHash(block).toString();
+            block.descendantBlocks.reverse();
+            expect(computeAccountBlockHash(block).toString()).to.not.equal(expected);
+        });
+
+        it("hashes a missing descendant list the same as an empty one", () => {
+            const template = makeTemplate();
+            expect(computeAccountBlockHash(Object.assign(makeTemplate(), { descendantBlocks: [] })).toString())
+                .to.equal(computeAccountBlockHash(template).toString());
+        });
+
         it("returns a detached copy of the hash bytes", () => {
             const template = makeTemplate();
             const first = computeAccountBlockHashBytes(template);
@@ -84,8 +109,7 @@ describe("Account block hash", () => {
     });
 
     describe("input validation", () => {
-        const expectInvalid = (overrides: Record<string, unknown>) => {
-            const template = makeTemplate(overrides);
+        const expectInvalidBlock = (template: AccountBlockTemplate) => {
             let caught: unknown;
             try {
                 computeAccountBlockHashBytes(template);
@@ -96,6 +120,7 @@ describe("Account block hash", () => {
             expect((caught as ZnnAccountBlockException).code).to.equal("INVALID_TEMPLATE");
             expect((caught as ZnnAccountBlockException).stage).to.equal("hash");
         };
+        const expectInvalid = (overrides: Record<string, unknown>) => expectInvalidBlock(makeTemplate(overrides));
 
         for (const field of ["version", "chainIdentifier", "blockType", "height", "fusedPlasma", "difficulty"]) {
             it(`rejects a negative, fractional or unsafe ${field}`, () => {
@@ -110,8 +135,7 @@ describe("Account block hash", () => {
         });
 
         it("rejects hashes whose core is not 32 bytes", () => {
-            // Hash.parse checks only string length, so non-hex input yields a short core.
-            const shortHash = Hash.parse("z".repeat(64));
+            const shortHash = new Hash(Buffer.alloc(31));
             expectInvalid({ previousHash: shortHash });
             expectInvalid({ fromBlockHash: shortHash });
             expectInvalid({ momentumAcknowledged: new HashHeight(shortHash, 1) });
@@ -126,6 +150,16 @@ describe("Account block hash", () => {
         it("rejects plain objects in place of hash primitives", () => {
             expectInvalid({ previousHash: { core: Buffer.alloc(32) } });
             expectInvalid({ momentumAcknowledged: { hash: Hash.parse("22".repeat(32)), height: 1 } });
+        });
+
+        it("rejects malformed descendant blocks", () => {
+            // Set after construction: the template constructor drops the field.
+            const withDescendants = (descendantBlocks: unknown) =>
+                Object.assign(makeTemplate(), { descendantBlocks }) as AccountBlockTemplate;
+            expectInvalidBlock(withDescendants("not a list"));
+            expectInvalidBlock(withDescendants([{ hash: new Hash(Buffer.alloc(31)) }]));
+            expectInvalidBlock(withDescendants([{ hash: { core: Buffer.alloc(32) } }]));
+            expectInvalidBlock(withDescendants([null]));
         });
 
         it("rejects data that is not a Buffer", () => {

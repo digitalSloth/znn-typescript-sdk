@@ -1,5 +1,5 @@
 {
-  "source": "Zenon mainnet (chain identifier 1). Fields copied verbatim from ledger.getAccountBlockByHash on https://node.zenonhub.io:35997, fetched 2026-11-11. Each hash and signature was computed and accepted by go-zenon consensus, so these vectors are independent of this SDK. All three are user blocks with no descendant blocks.",
+  "source": "Zenon mainnet (chain identifier 1). Fields copied verbatim from ledger.getAccountBlockByHash on https://node.zenonhub.io:35997. `blocks` (fetched 2026-11-11) are three user blocks with no descendant blocks. Each hash and signature was computed and accepted by go-zenon consensus, so these vectors are independent of this SDK. `contractBlocks` (fetched 2026-12-06) are embedded-contract receives with zero, one and two descendant blocks; contract blocks carry no signature.",
   "blocks": [
     {
       "version": 1,
@@ -69,6 +69,154 @@
       "nonce": "250a8ad620f8e938",
       "publicKey": "eF9DBIZHjLJau2WT7MF1MWnuLCGwyv2d1pvuqPmAwtQ=",
       "signature": "9GTKKsc4/2vm2dAqfkcoodi1XzyaTAVb6lBWFzWrUwGoSpU2GPMx5SfpfPXDAKhG/2ZJbbCkYcSFeGGEs15qCQ=="
+    }
+  ],
+  "contractBlocks": [
+    {
+      "version": 1,
+      "chainIdentifier": 1,
+      "blockType": 5,
+      "hash": "8f68f739ab8e08040596cbe75313f6b3f3b8c40ad9f21c58d4d69fd720849b5a",
+      "previousHash": "578ca6ffe8555336dcd7d4dcd2de171524c3678c1066e4789df8f1bd95eac3e6",
+      "height": 21054,
+      "momentumAcknowledged": {
+        "hash": "c3c1d3a674a4905e703ec13de32d67ee93aba4ca2991f4680c698235d59ce0db",
+        "height": 14727847
+      },
+      "address": "z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp",
+      "toAddress": "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f",
+      "amount": "0",
+      "tokenStandard": "zts1qqqqqqqqqqqqqqqqtq587y",
+      "fromBlockHash": "d2483481b6985afbdae92eaa035f3dd7b4f312c7d70a4f16cd4d700cc6e3b468",
+      "data": "AAAAAAAAAAI=",
+      "fusedPlasma": 0,
+      "difficulty": 0,
+      "nonce": "0000000000000000",
+      "publicKey": null,
+      "signature": null,
+      "descendantBlocks": []
+    },
+    {
+      "version": 1,
+      "chainIdentifier": 1,
+      "blockType": 5,
+      "hash": "ed023f9460d9fada319fbf8353e2bf18addfe3df2c63bafb0c5ee46cca5c3e6e",
+      "previousHash": "6bc9ff230f708a59b416ca3d793a40fce4d21432f7acfef8f76055615e5a58d1",
+      "height": 21060,
+      "momentumAcknowledged": {
+        "hash": "08add8f1e174017ee64dc800a02ba80e38887c0e0db57e1820ef7deda7483fa6",
+        "height": 14749468
+      },
+      "address": "z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp",
+      "toAddress": "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f",
+      "amount": "0",
+      "tokenStandard": "zts1qqqqqqqqqqqqqqqqtq587y",
+      "fromBlockHash": "b70cc450a20290cbf9e6091df0f77e2907a974d6836cd986f32a668b146f40fd",
+      "data": "AAAAAAAAAAE=",
+      "fusedPlasma": 0,
+      "difficulty": 0,
+      "nonce": "0000000000000000",
+      "publicKey": null,
+      "signature": null,
+      "descendantBlocks": [
+        {
+          "version": 1,
+          "chainIdentifier": 1,
+          "blockType": 4,
+          "hash": "6bc9ff230f708a59b416ca3d793a40fce4d21432f7acfef8f76055615e5a58d1",
+          "previousHash": "f07b119a1a9df70a2b60922407507720fb4153e407f191a4f87a35e190e410ca",
+          "height": 21059,
+          "momentumAcknowledged": {
+            "hash": "08add8f1e174017ee64dc800a02ba80e38887c0e0db57e1820ef7deda7483fa6",
+            "height": 14749468
+          },
+          "address": "z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp",
+          "toAddress": "z1qzk43qnrlnceyt4qeua4z7wpe9g7kmq7emja4a",
+          "amount": "6000000000",
+          "tokenStandard": "zts1qsrxxxxxxxxxxxxxmrhjll",
+          "fromBlockHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "data": "",
+          "fusedPlasma": 0,
+          "difficulty": 0,
+          "nonce": "0000000000000000",
+          "publicKey": null,
+          "signature": null,
+          "descendantBlocks": []
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "chainIdentifier": 1,
+      "blockType": 5,
+      "hash": "da65408b20139721a3aa6284dbba778d563adb2275dbf1f85f6804798e5137d4",
+      "previousHash": "1199ded8583d89ed1874444274da73c083ef8128f9528a3db1be8c945ef2c197",
+      "height": 119711,
+      "momentumAcknowledged": {
+        "hash": "76965427b96d3b9a2875f8ef6cef7cfa9a2a24a505b5a33dec930d9317f8b92b",
+        "height": 14790035
+      },
+      "address": "z1qxemdeddedxlyquydytyxxxxxxxxxxxxflaaae",
+      "toAddress": "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f",
+      "amount": "0",
+      "tokenStandard": "zts1qqqqqqqqqqqqqqqqtq587y",
+      "fromBlockHash": "9714392f4f6e0d4e363da2107a2de86a89b8112d8c57fb96b64b60cb659883fb",
+      "data": "AAAAAAAAAAE=",
+      "fusedPlasma": 0,
+      "difficulty": 0,
+      "nonce": "0000000000000000",
+      "publicKey": null,
+      "signature": null,
+      "descendantBlocks": [
+        {
+          "version": 1,
+          "chainIdentifier": 1,
+          "blockType": 4,
+          "hash": "74ac9d15bcad5cb09c9af89c330b03fceb6babf1ba693b343a1a97cd1a7dc746",
+          "previousHash": "206f7cd060fcddf0e68654af9e0c24f153261db4f106a3817656d31b19177d8e",
+          "height": 119709,
+          "momentumAcknowledged": {
+            "hash": "76965427b96d3b9a2875f8ef6cef7cfa9a2a24a505b5a33dec930d9317f8b92b",
+            "height": 14790035
+          },
+          "address": "z1qxemdeddedxlyquydytyxxxxxxxxxxxxflaaae",
+          "toAddress": "z1qxemdeddedxt0kenxxxxxxxxxxxxxxxxh9amk0",
+          "amount": "0",
+          "tokenStandard": "zts1qqqqqqqqqqqqqqqqtq587y",
+          "fromBlockHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "data": "zXD5vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAU5mMYxjGMYxjGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACYAAAAAAAAAAAAAAAABs7blrctN8gOEaRZDGMYxjGMYxg==",
+          "fusedPlasma": 0,
+          "difficulty": 0,
+          "nonce": "0000000000000000",
+          "publicKey": null,
+          "signature": null,
+          "descendantBlocks": []
+        },
+        {
+          "version": 1,
+          "chainIdentifier": 1,
+          "blockType": 4,
+          "hash": "1199ded8583d89ed1874444274da73c083ef8128f9528a3db1be8c945ef2c197",
+          "previousHash": "74ac9d15bcad5cb09c9af89c330b03fceb6babf1ba693b343a1a97cd1a7dc746",
+          "height": 119710,
+          "momentumAcknowledged": {
+            "hash": "76965427b96d3b9a2875f8ef6cef7cfa9a2a24a505b5a33dec930d9317f8b92b",
+            "height": 14790035
+          },
+          "address": "z1qxemdeddedxlyquydytyxxxxxxxxxxxxflaaae",
+          "toAddress": "z1qxemdeddedxt0kenxxxxxxxxxxxxxxxxh9amk0",
+          "amount": "0",
+          "tokenStandard": "zts1qqqqqqqqqqqqqqqqtq587y",
+          "fromBlockHash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "data": "zXD5vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBmMYxjGMYxjGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAAAAAAAAAAAAABs7blrctN8gOEaRZDGMYxjGMYxg==",
+          "fusedPlasma": 0,
+          "difficulty": 0,
+          "nonce": "0000000000000000",
+          "publicKey": null,
+          "signature": null,
+          "descendantBlocks": []
+        }
+      ]
     }
   ]
 }

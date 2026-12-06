@@ -27,6 +27,12 @@ export interface AccountBlockHashInput {
     fusedPlasma: number;
     difficulty: number;
     nonce: string;
+    /**
+     * Blocks a contract receive produced, in order. Their hashes make up
+     * the descendant slot of the preimage. User blocks and contract sends
+     * have none; `AccountBlock` from the node carries them.
+     */
+    descendantBlocks?: ReadonlyArray<{ hash: Hash }>;
 }
 
 const MAX_AMOUNT = (1n << 256n) - 1n;
@@ -39,8 +45,11 @@ const AMOUNT_STRING_PATTERN = /^(0x[0-9a-f]+|[0-9]+)$/i;
  * {@link computeAccountBlockHashBytes}.
  */
 export function getTxHash(transaction: AccountBlockHashInput): Hash {
-    // Pre-compute empty hash to avoid redundant computation
-    const emptyHash = Hash.digest(Buffer.from([]));
+    // SHA3-256 of the concatenated descendant hashes; with none, the hash
+    // of empty input.
+    const descendantsHash = Hash.digest(
+        Buffer.concat((transaction.descendantBlocks ?? []).map((block) => block.hash.getBytes()))
+    );
     const dataHash = Hash.digest(transaction.data);
 
     const source = Buffer.concat([
@@ -55,7 +64,7 @@ export function getTxHash(transaction: AccountBlockHashInput): Hash {
         numberOrStringToBytes(transaction.amount),
         transaction.tokenStandard.getBytes(),
         transaction.fromBlockHash.getBytes(),
-        emptyHash.getBytes(),
+        descendantsHash.getBytes(),
         dataHash.getBytes(),
         numberToBytes(transaction.fusedPlasma, 8),
         numberToBytes(transaction.difficulty, 8),
@@ -144,6 +153,12 @@ function validateHashInput(block: AccountBlockHashInput): void {
 
     if (!Buffer.isBuffer(block.data)) {
         throw invalid("data must be a Buffer");
+    }
+
+    if (block.descendantBlocks !== undefined &&
+        (!Array.isArray(block.descendantBlocks) ||
+            !block.descendantBlocks.every((descendant) => hasCore(descendant?.hash, 32)))) {
+        throw invalid("descendantBlocks must be an array of blocks with 32-byte hashes");
     }
 
     normalizeAccountBlockAmount(block.amount, "hash");
