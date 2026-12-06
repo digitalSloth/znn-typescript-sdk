@@ -11,13 +11,18 @@ import {
     cloneAccountBlockTemplate,
     createPreparedUnsignedAccountBlock
 } from "./accountBlockSigning.js";
-import { isReceiveBlock, prepareUnsignedTemplate } from "./block.js";
+import { checkAndSetFields, isReceiveBlock, setDifficulty } from "./block.js";
 import { ZnnAccountBlockException, ZnnBlockUtilitiesException } from "./errors.js";
 
-const NONCE_PATTERN = /^[0-9a-f]{0,16}$/i;
+// go-zenon decodes the nonce only from exactly 8 bytes of hex.
+const NONCE_PATTERN = /^[0-9a-f]{16}$/i;
 
 function invalidInput(message: string): ZnnAccountBlockException {
     return new ZnnAccountBlockException(message, "INVALID_TEMPLATE", "input");
+}
+
+function invalidNonce(): ZnnAccountBlockException {
+    return new ZnnAccountBlockException("PoW nonce must be 16 hex characters", "INVALID_NONCE", "pow");
 }
 
 function isEmptyBytes(value: unknown): boolean {
@@ -65,8 +70,8 @@ function checkTemplate(template: AccountBlockTemplate, payer: AccountBlockPayerI
     if (template.difficulty > 0 && template.nonce === "") {
         throw invalidInput("nonce is required when difficulty is set");
     }
-    // block.ts compares fromBlockHash to the EMPTY_HASH instance, which never
-    // matches the copy prepared here, so check the bytes before copying.
+    // Checked by bytes before copying, so the result does not depend on
+    // how block.ts compares fromBlockHash with EMPTY_HASH.
     if (isReceiveBlock(template.blockType) &&
         hasCore(template.fromBlockHash, 32) && template.fromBlockHash.core.every((byte) => byte === 0)) {
         throw new ZnnAccountBlockException(
@@ -88,12 +93,8 @@ function checkPlasmaAndPow(block: AccountBlockTemplate): void {
             );
         }
     }
-    if (typeof block.nonce !== "string" || !NONCE_PATTERN.test(block.nonce) || block.nonce.length % 2 !== 0) {
-        throw new ZnnAccountBlockException(
-            "PoW nonce must be an even-length hex string of at most 16 characters",
-            "INVALID_NONCE",
-            "pow"
-        );
+    if (typeof block.nonce !== "string" || !NONCE_PATTERN.test(block.nonce)) {
+        throw invalidNonce();
     }
 }
 
@@ -121,15 +122,21 @@ export async function prepareUnsigned(
     working.amount = normalizeAccountBlockAmount(working.amount, "input");
 
     try {
-        working = await prepareUnsignedTemplate(
-            zenonInstance,
-            working,
-            payer.address,
-            Buffer.from(payer.publicKey)
-        );
+        working = await checkAndSetFields(zenonInstance, working, payer.address, Buffer.from(payer.publicKey));
     } catch (error) {
         if (error instanceof ZnnBlockUtilitiesException) {
             throw new ZnnAccountBlockException(error.message, "RECEIVE_BLOCK_INVALID", "autofill");
+        }
+        throw error;
+    }
+
+    try {
+        working = await setDifficulty(zenonInstance, working);
+    } catch (error) {
+        // setDifficulty only sets Plasma and the nonce, so its own
+        // exception type means the PoW nonce was rejected.
+        if (error instanceof ZnnBlockUtilitiesException) {
+            throw new ZnnAccountBlockException(error.message, "INVALID_NONCE", "pow");
         }
         throw error;
     }

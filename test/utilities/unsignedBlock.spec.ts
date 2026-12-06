@@ -8,7 +8,7 @@ import {
     attachAccountBlockSignature,
     verifyAccountBlockSignature
 } from "../../src/utilities/accountBlockSigning.js";
-import { ZnnAccountBlockException } from "../../src/utilities/errors.js";
+import { ZnnAccountBlockException, ZnnBlockUtilitiesException } from "../../src/utilities/errors.js";
 import { ZnnClientException } from "../../src/client/errors.js";
 import { Zenon } from "../../src/zenon.js";
 import {
@@ -316,16 +316,19 @@ describe("prepareUnsigned", () => {
             await expectRejection(prepareUnsigned(zenon, sendTemplate(), payer()), "INVALID_PLASMA", "plasma");
         });
 
-        it("rejects a malformed nonce from the PoW provider", async () => {
-            Zenon.setPowProvider(async () => "zzzz");
-            await expectRejection(
-                prepareUnsigned(makeZenon({ embedded: { plasma: POW_PLASMA } }), sendTemplate(), payer()),
-                "INVALID_NONCE", "pow"
-            );
-        });
+        // go-zenon refuses any nonce that is not exactly 8 bytes.
+        for (const nonce of ["zzzzzzzzzzzzzzzz", "feedface", "", "00".repeat(9)]) {
+            it(`rejects the PoW provider nonce ${JSON.stringify(nonce)}`, async () => {
+                Zenon.setPowProvider(async () => nonce);
+                await expectRejection(
+                    prepareUnsigned(makeZenon({ embedded: { plasma: POW_PLASMA } }), sendTemplate(), payer()),
+                    "INVALID_NONCE", "pow"
+                );
+            });
+        }
 
-        it("rejects an over-long nonce from the PoW provider", async () => {
-            Zenon.setPowProvider(async () => "00".repeat(9));
+        it("reports a block utilities exception from the PoW stage as INVALID_NONCE", async () => {
+            Zenon.setPowProvider(async () => { throw new ZnnBlockUtilitiesException("PoW returned an invalid nonce"); });
             await expectRejection(
                 prepareUnsigned(makeZenon({ embedded: { plasma: POW_PLASMA } }), sendTemplate(), payer()),
                 "INVALID_NONCE", "pow"

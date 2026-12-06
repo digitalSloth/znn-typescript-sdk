@@ -55,7 +55,11 @@ async function autofillTxParameters(
     return accountBlockTemplate;
 }
 
-async function checkAndSetFields(
+/**
+ * Internal. Sets the payer, autofills the chain fields and checks receive
+ * blocks. Not re-exported from src/index.ts.
+ */
+export async function checkAndSetFields(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
     address: Address,
@@ -96,7 +100,11 @@ async function checkAndSetFields(
     return transaction;
 }
 
-async function setDifficulty(
+/**
+ * Internal. Sets Plasma, or difficulty and the PoW nonce. Not re-exported
+ * from src/index.ts.
+ */
+export async function setDifficulty(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
 ): Promise<AccountBlockTemplate> {
@@ -143,20 +151,6 @@ async function setDifficulty(
     return transaction;
 }
 
-/**
- * Internal. Runs the autofill and Plasma/PoW stages without hashing or
- * signing. Not re-exported from src/index.ts.
- */
-export async function prepareUnsignedTemplate(
-    zenonInstance: Zenon,
-    transaction: AccountBlockTemplate,
-    address: Address,
-    publicKey: Buffer
-): Promise<AccountBlockTemplate> {
-    transaction = await checkAndSetFields(zenonInstance, transaction, address, publicKey);
-    return setDifficulty(zenonInstance, transaction);
-}
-
 function setHashAndSignature(
     transaction: AccountBlockTemplate,
     currentKeyPair: KeyPair
@@ -179,13 +173,15 @@ export async function prepareBlock(
     transaction: AccountBlockTemplate,
     currentKeyPair: KeyPair
 ): Promise<AccountBlockTemplate> {
-    transaction = await prepareUnsignedTemplate(
+    transaction = await checkAndSetFields(
         zenonInstance,
         transaction,
         currentKeyPair.getAddress(),
         currentKeyPair.getPublicKey()
     );
-    return setHashAndSignature(transaction, currentKeyPair);
+    transaction = await setDifficulty(zenonInstance, transaction);
+    transaction = setHashAndSignature(transaction, currentKeyPair);
+    return transaction;
 }
 
 export async function send(
