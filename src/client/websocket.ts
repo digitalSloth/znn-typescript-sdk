@@ -82,6 +82,8 @@ export class WsClient implements ClientInterface {
     private closeListeners = new Set<WsCloseListener>();
     private pendingConnect?: { reject: (reason: Error) => void; timer: ReturnType<typeof setTimeout> };
     private requestTimeout = DEFAULT_REQUEST_TIMEOUT;
+    // The options of the last initialize(), which restart() reuses.
+    private lastOptions?: WsClientOptions;
     // rpc-websockets keeps a request in flight across a dropped socket and
     // never settles it, so the client rejects in-flight requests itself.
     private pendingRequests = new Set<(reason: Error) => void>();
@@ -100,6 +102,7 @@ export class WsClient implements ClientInterface {
     initialize(url: string, timeout = 30000, options?: WsClientOptions): Promise<void> {
         this.closeSocket(new Error("Connection replaced by a new initialize()"));
         this.url = url;
+        this.lastOptions = options ? { ...options } : undefined;
         this._websocketIntendedState = WebsocketStatus.Connecting;
 
         // request_timeout is the SDK's own option, so it is not passed to the socket.
@@ -182,13 +185,18 @@ export class WsClient implements ClientInterface {
         return this._websocketIntendedState;
     }
 
+    /**
+     * Reconnects when the client should be running but its socket is not
+     * open. Without `options`, it reuses the options of the last
+     * initialize(), `request_timeout` included.
+     */
     async restart(options?: WsClientOptions): Promise<void> {
         if (this._websocketIntendedState != WebsocketStatus.Running) {
             return;
         }
         if (this._wsRpc2Client != null && this._wsRpc2Client.ready !== true) {
             logger.info("Restarting websocket connection ...");
-            await this.initialize(this.url!, 30000, options);
+            await this.initialize(this.url!, 30000, options ?? this.lastOptions);
             logger.info("Websocket connection successfully restarted");
         }
     }

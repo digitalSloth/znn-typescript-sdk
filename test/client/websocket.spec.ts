@@ -343,6 +343,53 @@ describe("WsClient", () => {
             await node.close();
         });
 
+        describe("after restart()", () => {
+            // The first request drops the connection; reconnect is off, so the
+            // client stays Running with a closed socket until restart().
+            async function droppedClient(options: object) {
+                const node = await rpcNode((request, socket) => {
+                    if (request.method === "drop") socket.terminate();
+                });
+                const client = new WsClient(node.url);
+                await client.initialize(node.url, 1000, { reconnect: false, ...options });
+                await rejection(client.sendRequest("drop", []));
+                return { node, client };
+            }
+
+            // Fails fast instead of waiting out the 30 s default.
+            const settled = (promise: Promise<unknown>) =>
+                Promise.race([rejection(promise), wait(1000).then(() => new Error("still waiting after 1 s"))]);
+
+            // Cleans up in finally, so a failed assertion cannot leave an
+            // open socket that keeps the test run alive.
+            it("keeps the request_timeout from initialize()", async () => {
+                const { node, client } = await droppedClient({ request_timeout: 150 });
+                try {
+                    await client.restart();
+                    const err = await settled(client.sendRequest("ledger.getFrontierMomentum", []));
+
+                    expect(err.message).to.equal("Request timed out after 0.15 seconds");
+                    expect(client.status()).to.equal(WebsocketStatus.Running);
+                } finally {
+                    client.stop();
+                    await node.close();
+                }
+            });
+
+            it("uses the options passed to restart() instead", async () => {
+                const { node, client } = await droppedClient({ request_timeout: 150 });
+                try {
+                    await client.restart({ request_timeout: 100 });
+                    const err = await settled(client.sendRequest("ledger.getFrontierMomentum", []));
+
+                    expect(err.message).to.equal("Request timed out after 0.1 seconds");
+                } finally {
+                    client.stop();
+                    await node.close();
+                }
+            });
+        });
+
         it("waits without a limit when request_timeout is 0", async () => {
             const node = await rpcNode((request, socket) => {
                 setTimeout(() => reply(socket, request, "late"), 300);
