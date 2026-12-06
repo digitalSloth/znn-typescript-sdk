@@ -42,7 +42,8 @@ await zenon.initialize('wss://node.zenonhub.io:35998', 60000);
 const wsOptions: WsClientOptions = {
   reconnect: true,           // Enable auto-reconnect
   reconnect_interval: 1000,  // 1 second between attempts
-  max_reconnects: 0          // 0 = unlimited attempts
+  max_reconnects: 0,         // 0 = unlimited attempts
+  request_timeout: 30000     // wait up to 30 seconds for each reply (0 = no limit)
 };
 
 await zenon.initialize('wss://node.zenonhub.io:35998', 30000, wsOptions);
@@ -50,7 +51,11 @@ await zenon.initialize('wss://node.zenonhub.io:35998', 30000, wsOptions);
 
 **Note:** WebSocket connections automatically reconnect if dropped during operations. The default settings work well for most cases, including PoW generation.
 
-A connect that times out rejects with `Error: Timeout after <n> seconds` and stops retrying the node. `zenon.clearConnection()` cancels any scheduled reconnect, and a connect still in progress rejects with `Error: Connection stopped`. To react when an open connection drops, register a listener on the `WsClient`:
+A connect that times out rejects with `Error: Timeout after <n> seconds` and stops retrying the node. `zenon.clearConnection()` cancels any scheduled reconnect, and a connect still in progress rejects with `Error: Connection stopped`.
+
+A request waiting for a reply rejects with a `ZnnClientException` when the node does not answer within `request_timeout` (`Request timed out after <n> seconds`), when the connection drops first (`Connection closed before the node replied (code <code>)`), or when `clearConnection()` or a new `initialize()` closes the connection. A rejected `ledger.publishRawTransaction` (and so a rejected `zenon.send`) does not mean the node refused the block: it may have arrived before the connection closed. Look the block up with `zenon.ledger.getAccountBlockByHash(block.hash)` before sending it again.
+
+To react when an open connection drops, register a listener on the `WsClient`:
 
 ```javascript
 import { WsClient } from 'znn-typescript-sdk';
