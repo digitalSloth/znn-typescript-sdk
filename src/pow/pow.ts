@@ -13,6 +13,13 @@ let initPromise: Promise<void> | null = null;
 
 const logger = Logger.globalLogger();
 
+// The WASM module divides by the difficulty, so 0 would trap it.
+function validateDifficulty(difficulty: number): void {
+    if (!Number.isSafeInteger(difficulty) || difficulty <= 0) {
+        throw new Error(`Invalid difficulty: must be a positive integer, got ${difficulty}`);
+    }
+}
+
 /**
  * Initialize the PoW WASM module.
  * Must be called before using generate() or benchmark().
@@ -131,9 +138,13 @@ export async function generate(
         throw new Error(`Invalid hash length: expected 64 hex characters, got ${hashHex.length}`);
     }
 
-    if (difficulty < 0) {
-        throw new Error(`Invalid difficulty: must be >= 0, got ${difficulty}`);
+    // The WASM module parses the hash with strtol, which turns non-hex input
+    // into a different hash without an error.
+    if (!/^[0-9a-fA-F]+$/.test(hashHex)) {
+        throw new Error("Invalid hash: expected hex characters only");
     }
+
+    validateDifficulty(difficulty);
 
     try {
         return powModule.generate(hashHex, difficulty);
@@ -162,9 +173,7 @@ export async function benchmark(difficulty: number): Promise<string> {
         await init();
     }
 
-    if (difficulty < 0) {
-        throw new Error(`Invalid difficulty: must be >= 0, got ${difficulty}`);
-    }
+    validateDifficulty(difficulty);
 
     try {
         return powModule.benchmark(difficulty);

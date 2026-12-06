@@ -224,7 +224,7 @@ Call `Zenon.stopPowWorker()` to terminate the worker and clear the provider. `cl
 
 Register a custom Proof of Work provider. When set, it is used instead of the built-in WASM module during `send` and `prepareBlock`. Use this when `usePowWorker` doesn't fit (e.g. a shared worker, a native module, or a remote PoW service). For a strict CSP or a browser extension, `usePowWorker` with `createWorker` is usually enough.
 
-The provider receives the PoW data as a 64-character hex string and the required difficulty, and resolves to the 8-byte nonce as a hex string:
+The provider receives the PoW data as a 64-character hex string and the required difficulty, and resolves to the 8-byte nonce as a hex string. `send` and `prepareBlock` reject a nonce that is not exactly 16 hex characters:
 
 ```typescript
 import { Zenon, type PowProvider } from 'znn-typescript-sdk';

@@ -91,7 +91,8 @@ async function checkAndSetFields(
     await autofillTxParameters(zenonInstance, transaction);
 
     if (isReceiveBlock(transaction.blockType)) {
-        if (transaction.fromBlockHash === EMPTY_HASH) {
+        // Compare by value: a zero hash from Hash.parse is a different object.
+        if (transaction.fromBlockHash.toString() === EMPTY_HASH.toString()) {
             throw new ZnnBlockUtilitiesException("fromBlockHash cannot be empty for receive blocks");
         }
 
@@ -143,9 +144,18 @@ async function setDifficulty(
         // provider (e.g. one backed by a Web Worker), use it so the work can run
         // off the main thread; otherwise fall back to the built-in WASM module.
         const provider = Zenon.getPowProvider();
-        transaction.nonce = provider
+        const nonce = provider
             ? await provider(powData.toString(), transaction.difficulty)
             : await generatePoW(powData.toString(), transaction.difficulty);
+
+        // getTxHash decodes the nonce with Buffer.from(hex), which drops
+        // non-hex input without an error, so check the provider's answer.
+        if (typeof nonce !== "string" || !/^[0-9a-fA-F]{16}$/.test(nonce)) {
+            throw new ZnnBlockUtilitiesException(
+                `PoW returned an invalid nonce: expected 16 hex characters, got ${JSON.stringify(nonce)}`
+            );
+        }
+        transaction.nonce = nonce;
 
         logger.info(`PoW generated: nonce=${transaction.nonce}`);
     } else {

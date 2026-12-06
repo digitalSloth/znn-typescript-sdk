@@ -324,6 +324,23 @@ describe("Block Utilities", () => {
             expect(error!.message).to.equal("fromBlockHash cannot be empty for receive blocks");
         });
 
+        it("should reject receive blocks whose fromBlockHash is a parsed zero hash", async () => {
+            const keyPair = KeyPair.fromPrivateKey(Buffer.alloc(32, 2));
+            const zenon = makeZenon();
+
+            const transaction = AccountBlockTemplate.receive(Hash.parse("0".repeat(64)));
+
+            let error: Error | null = null;
+            try {
+                await send(zenon as unknown as Zenon, transaction, keyPair);
+            } catch (err) {
+                error = err as Error;
+            }
+
+            expect(error).to.exist;
+            expect(error!.message).to.equal("fromBlockHash cannot be empty for receive blocks");
+        });
+
         it("should reject receive blocks when the send block is missing", async () => {
             const keyPair = KeyPair.fromPrivateKey(Buffer.alloc(32, 3));
             const zenon = makeZenon({
@@ -506,6 +523,49 @@ describe("Block Utilities", () => {
             expect(result.difficulty).to.equal(0);
             expect(result.nonce).to.equal("0000000000000000");
         });
+
+        for (const nonce of ["feedface", "feedfacefeedfacez", "zzzzzzzzzzzzzzzz", "", undefined]) {
+            it(`should reject the provider nonce ${JSON.stringify(nonce)}`, async () => {
+                const keyPair = KeyPair.fromPrivateKey(Buffer.alloc(32, 7));
+                let published = false;
+
+                Zenon.setPowProvider(async () => nonce as unknown as string);
+
+                const zenon = makeZenon({
+                    ledger: {
+                        getFrontierAccountBlock: async () => ({ height: 5, hash: Hash.parse(HASH_A) }),
+                        publishRawTransaction: async (tx: AccountBlockTemplate) => {
+                            published = true;
+                            return tx;
+                        }
+                    },
+                    embedded: {
+                        plasma: {
+                            getRequiredPoWForAccountBlock: async () => ({
+                                requiredDifficulty: 12345,
+                                basePlasma: 7,
+                                availablePlasma: 3
+                            })
+                        }
+                    }
+                });
+
+                const transaction = AccountBlockTemplate.send(Address.parse(ADDRESS_B), ZNN_ZTS, 100n);
+
+                let error: Error | null = null;
+                try {
+                    await send(zenon as unknown as Zenon, transaction, keyPair);
+                } catch (err) {
+                    error = err as Error;
+                }
+
+                expect(error).to.exist;
+                expect(error!.message).to.equal(
+                    `PoW returned an invalid nonce: expected 16 hex characters, got ${JSON.stringify(nonce)}`
+                );
+                expect(published).to.equal(false);
+            });
+        }
 
         it("should restore built-in behaviour after clearPowProvider", () => {
             const provider = async () => "0000000000000000";
