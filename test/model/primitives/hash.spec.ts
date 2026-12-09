@@ -46,6 +46,25 @@ describe("Hash", () => {
                 expect(() => Hash.parse(hash)).to.throw("invalid hash length");
             });
         });
+
+        it("throws error for non-hex characters", () => {
+            const invalidHashes = [
+                "zz".repeat(32),           // Buffer.from would return 0 bytes
+                "0".repeat(62) + "g0",     // Buffer.from would return 31 bytes
+                " " + "0".repeat(63),
+                "0x" + "0".repeat(62),
+            ];
+
+            invalidHashes.forEach(hash => {
+                expect(() => Hash.parse(hash)).to.throw("invalid hash: expected hex characters only");
+            });
+        });
+
+        it("accepts upper-case hex", () => {
+            const h = Hash.parse("AB".repeat(32));
+            expect(h.toString()).to.equal("ab".repeat(32));
+            expect(h.getBytes()).to.have.lengthOf(32);
+        });
     });
 
     describe("getBytes", () => {
