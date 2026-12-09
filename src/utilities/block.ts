@@ -1,15 +1,17 @@
 import { Buffer } from "buffer";
 import { GetRequiredPowParam } from "../model/embedded/plasma.js";
 import { AccountBlockTemplate, BlockTypeEnum } from "../model/nom/accountBlock.js";
-import { EMPTY_HASH, Hash, HashHeight } from "../model/primitives/index.js";
+import { type Address, EMPTY_HASH, Hash, HashHeight } from "../model/primitives/index.js";
 import { generate as generatePoW } from "../pow/pow.js";
 import { KeyPair } from "../wallet/keyPair.js";
 import { Zenon } from "../zenon.js";
-import { numberOrStringToBytes, numberToBytes, zeroPad } from "./bytes.js";
+import { getTxHash } from "./accountBlockHash.js";
 import { Logger } from "./logger.js";
 import { ZnnBlockUtilitiesException } from "./errors.js";
 
 const logger = Logger.globalLogger();
+
+export { getTxHash };
 
 export function isSendBlock(blockType?: number): boolean {
     return [BlockTypeEnum.UserSend, BlockTypeEnum.ContractSend].includes(blockType!);
@@ -19,33 +21,6 @@ export function isReceiveBlock(blockType: number): boolean {
     return [BlockTypeEnum.UserReceive, BlockTypeEnum.GenesisReceive, BlockTypeEnum.ContractReceive].includes(
         blockType!
     );
-}
-
-export function getTxHash(transaction: AccountBlockTemplate): Hash {
-    // Pre-compute empty hash to avoid redundant computation
-    const emptyHash = Hash.digest(Buffer.from([]));
-    const dataHash = Hash.digest(transaction.data);
-
-    const source = Buffer.concat([
-        numberToBytes(transaction.version, 8),
-        numberToBytes(transaction.chainIdentifier, 8),
-        numberToBytes(transaction.blockType, 8),
-        transaction.previousHash.getBytes(),
-        numberToBytes(transaction.height, 8),
-        transaction.momentumAcknowledged.getBytes(),
-        transaction.address.getBytes(),
-        transaction.toAddress.getBytes(),
-        numberOrStringToBytes(transaction.amount),
-        transaction.tokenStandard.getBytes(),
-        transaction.fromBlockHash.getBytes(),
-        emptyHash.getBytes(),
-        dataHash.getBytes(),
-        numberToBytes(transaction.fusedPlasma, 8),
-        numberToBytes(transaction.difficulty, 8),
-        Buffer.from(zeroPad(Buffer.from(transaction.nonce, "hex"), 8))
-    ]);
-
-    return Hash.digest(source);
 }
 
 function getTxSignature(keyPair: KeyPair, transaction: AccountBlockTemplate): Buffer {
@@ -80,13 +55,18 @@ async function autofillTxParameters(
     return accountBlockTemplate;
 }
 
-async function checkAndSetFields(
+/**
+ * Internal. Sets the payer, autofills the chain fields and checks receive
+ * blocks. Not re-exported from src/index.ts.
+ */
+export async function checkAndSetFields(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
-    currentKeyPair: KeyPair
+    address: Address,
+    publicKey: Buffer
 ): Promise<AccountBlockTemplate> {
-    transaction.address = currentKeyPair.getAddress();
-    transaction.publicKey = currentKeyPair.getPublicKey();
+    transaction.address = address;
+    transaction.publicKey = publicKey;
 
     await autofillTxParameters(zenonInstance, transaction);
 
@@ -120,7 +100,11 @@ async function checkAndSetFields(
     return transaction;
 }
 
-async function setDifficulty(
+/**
+ * Internal. Sets Plasma, or difficulty and the PoW nonce. Not re-exported
+ * from src/index.ts.
+ */
+export async function setDifficulty(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
 ): Promise<AccountBlockTemplate> {
@@ -189,7 +173,12 @@ export async function prepareBlock(
     transaction: AccountBlockTemplate,
     currentKeyPair: KeyPair
 ): Promise<AccountBlockTemplate> {
-    transaction = await checkAndSetFields(zenonInstance, transaction, currentKeyPair);
+    transaction = await checkAndSetFields(
+        zenonInstance,
+        transaction,
+        currentKeyPair.getAddress(),
+        currentKeyPair.getPublicKey()
+    );
     transaction = await setDifficulty(zenonInstance, transaction);
     transaction = setHashAndSignature(transaction, currentKeyPair);
     return transaction;

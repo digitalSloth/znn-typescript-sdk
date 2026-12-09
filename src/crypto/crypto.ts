@@ -19,6 +19,21 @@ function ensureSha512Sync(): void {
     sha512SyncInitialized = true;
 }
 
+function bytesToNumberLE(bytes: Uint8Array): bigint {
+    return BigInt("0x" + (Buffer.from(bytes).reverse().toString("hex") || "0"));
+}
+
+// RFC 8032 point encoding. Noble's toBytes() refuses the identity point,
+// which Go encodes normally and which some valid edge-case signatures need.
+function encodePoint(point: ed.Point): Buffer {
+    const { x, y } = point.toAffine();
+    const encoded = Buffer.from(y.toString(16).padStart(64, "0"), "hex").reverse();
+    if (x & 1n) {
+        encoded[31] |= 0x80;
+    }
+    return encoded;
+}
+
 export class Crypto {
 
     public static getPublicKey(privateKey: Buffer): Buffer {
@@ -62,6 +77,44 @@ export class Crypto {
         ensureSha512Sync();
         const signature = ed.sign(message, privateKey.toString("hex"))
         return Buffer.from(signature)
+    }
+
+    /**
+     * Verifies an Ed25519 signature with the same accept/reject rules as Go's
+     * crypto/ed25519.Verify, which go-zenon uses for account blocks:
+     * cofactorless, S must be canonical (S < L), non-canonical public key
+     * encodings are accepted, and R must match the recomputed point byte for
+     * byte. Noble's own verify() is cofactored and differs on edge cases, so
+     * the equation is evaluated here on Noble's point arithmetic.
+     *
+     * Returns false for any malformed input; never throws.
+     */
+    public static verify(signature: Uint8Array, message: Uint8Array, publicKey: Uint8Array): boolean {
+        if (!(signature instanceof Uint8Array) || !(message instanceof Uint8Array) ||
+            !(publicKey instanceof Uint8Array) || signature.length !== 64 || publicKey.length !== 32) {
+            return false;
+        }
+
+        const encodedR = signature.subarray(0, 32);
+        const s = bytesToNumberLE(signature.subarray(32, 64));
+        if (s >= ed.CURVE.n) {
+            return false;
+        }
+
+        try {
+            // Accepts non-canonical encodings, as Go's edwards25519 SetBytes does.
+            const A = ed.Point.fromBytes(publicKey, true);
+            // k = SHA-512(R || A || M) over the bytes as given, reduced mod L.
+            const k = ed.etc.mod(
+                bytesToNumberLE(sha512(ed.etc.concatBytes(encodedR, publicKey, message))),
+                ed.CURVE.n
+            );
+            // R' = [S]B - [k]A
+            const recomputedR = ed.Point.BASE.multiply(s, false).add(A.negate().multiply(k, false));
+            return Buffer.compare(encodePoint(recomputedR), Buffer.from(encodedR)) === 0;
+        } catch {
+            return false;
+        }
     }
 
     public static digest(data: Buffer): Uint8Array<ArrayBufferLike> {
