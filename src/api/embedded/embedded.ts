@@ -6,6 +6,7 @@ import { HtlcApi } from "./htlc.js";
 import { LiquidityApi } from "./liquidity.js";
 import { PillarApi } from "./pillar.js";
 import { PlasmaApi } from "./plasma.js";
+import { PtlcApi } from "./ptlc.js";
 import { SentinelApi } from "./sentinel.js";
 import { SporkApi } from "./spork.js";
 import { StakeApi } from "./stake.js";
@@ -21,6 +22,7 @@ export class EmbeddedApi extends Api {
         public liquidity = new LiquidityApi(),
         public pillar = new PillarApi(),
         public plasma = new PlasmaApi(),
+        public ptlc = new PtlcApi(),
         public sentinel = new SentinelApi(),
         public spork = new SporkApi(),
         public stake = new StakeApi(),
@@ -38,6 +40,7 @@ export class EmbeddedApi extends Api {
         this.liquidity.setClient(client);
         this.pillar.setClient(client);
         this.plasma.setClient(client);
+        this.ptlc.setClient(client);
         this.sentinel.setClient(client);
         this.spork.setClient(client);
         this.stake.setClient(client);
