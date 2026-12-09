@@ -53,7 +53,7 @@ await zenon.initialize('wss://node.zenonhub.io:35998', 30000, wsOptions);
 
 A connect that times out rejects with `Error: Timeout after <n> seconds` and stops retrying the node. `zenon.clearConnection()` cancels any scheduled reconnect, and a connect still in progress rejects with `Error: Connection stopped`.
 
-A request waiting for a reply rejects with a `ZnnClientException` when the node does not answer within `request_timeout` (`Request timed out after <n> seconds`), when the connection drops first (`Connection closed before the node replied (code <code>)`), or when `clearConnection()` or a new `initialize()` closes the connection. A rejected `ledger.publishRawTransaction` (and so a rejected `zenon.send`) does not mean the node refused the block: it may have arrived before the connection closed. Look the block up with `zenon.ledger.getAccountBlockByHash(block.hash)` before sending it again.
+A request waiting for a reply rejects with a `ZnnClientException` when the node does not answer within `request_timeout` (`Request timed out after <n> seconds`), when the connection drops first (`Connection closed before the node replied (code <code>)`), or when `clearConnection()` or a new `initialize()` closes the connection. These rejections have `outcomeUnknown` set to `true`. A rejected `ledger.publishRawTransaction` (and so a rejected `zenon.send`) does not mean the node refused the block: it may have arrived before the connection closed. Look the block up with `zenon.ledger.getAccountBlockByHash(block.hash)` before sending it again.
 
 To react when an open connection drops, register a listener on the `WsClient`:
 

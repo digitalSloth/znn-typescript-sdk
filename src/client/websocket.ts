@@ -262,8 +262,9 @@ export class WsClient implements ClientInterface {
      * Sends a request and resolves with the node's reply. Rejects with a
      * {@link ZnnClientException} when the node returns an error, when no reply
      * arrives within `request_timeout`, or when the connection closes or is
-     * stopped first. A rejected `ledger.publishRawTransaction` does not mean
-     * the node refused the block: look it up by hash before sending again.
+     * stopped first. When no reply arrives, the exception has `outcomeUnknown`
+     * set: a rejected `ledger.publishRawTransaction` does not mean the node
+     * refused the block, so look it up by hash before sending it again.
      */
     async sendRequest(method: string, parameters?: any[]): Promise<any> {
         const socket = this._wsRpc2Client;
@@ -273,8 +274,12 @@ export class WsClient implements ClientInterface {
 
         const timeout = this.requestTimeout;
         let abort!: (reason: Error) => void;
+        let abortReason: Error | undefined;
         const aborted = new Promise<never>((_, reject) => {
-            abort = reject;
+            abort = (reason) => {
+                if (abortReason === undefined) abortReason = reason;
+                reject(reason);
+            };
         });
         this.pendingRequests.add(abort);
         const timer = timeout > 0
@@ -292,8 +297,10 @@ export class WsClient implements ClientInterface {
             const code = error?.code ?? -1;
             const message = error?.message || error?.toString() || "Unknown error occurred";
             const data = error?.data;
+            // Only an abort leaves a sent request without a reply.
+            const outcomeUnknown = abortReason !== undefined && error === abortReason;
 
-            throw new ZnnClientException(message, code, method, parameters, data);
+            throw new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);
         } finally {
             clearTimeout(timer);
             this.pendingRequests.delete(abort);

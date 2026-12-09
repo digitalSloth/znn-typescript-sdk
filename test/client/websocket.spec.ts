@@ -82,6 +82,8 @@ describe("WsClient", () => {
         expect(error!.code).to.equal(500);
         expect(error!.method).to.equal("ledger.getFrontierMomentum");
         expect(error!.data).to.deep.equal({ info: "boom" });
+        // The node replied, so the outcome is known.
+        expect(error!.outcomeUnknown).to.equal(false);
     });
 
     it("should clear subscriptions and stop without a websocket client", () => {
@@ -272,6 +274,7 @@ describe("WsClient", () => {
             expect(err).to.be.instanceOf(ZnnClientException);
             expect(err.message).to.equal("Connection closed before the node replied (code 1006)");
             expect((err as ZnnClientException).method).to.equal("ledger.publishRawTransaction");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
             client.stop();
             await node.close();
         });
@@ -288,6 +291,7 @@ describe("WsClient", () => {
 
             expect(err).to.be.instanceOf(ZnnClientException);
             expect(err.message).to.equal("Connection stopped");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
             await node.close();
         });
 
@@ -304,6 +308,7 @@ describe("WsClient", () => {
 
             expect(err).to.be.instanceOf(ZnnClientException);
             expect(err.message).to.equal("Connection replaced by a new initialize()");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
             client.stop();
             await silent.close();
             await next.close();
@@ -319,6 +324,7 @@ describe("WsClient", () => {
 
             expect(err).to.be.instanceOf(ZnnClientException);
             expect(err.message).to.equal("Request timed out after 0.2 seconds");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
             expect(Date.now() - started).to.be.at.least(190);
             expect(client.status()).to.equal(WebsocketStatus.Running);
             client.stop();
