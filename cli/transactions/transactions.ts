@@ -23,6 +23,7 @@ export class Transactions {
         accountIndex: number
     ): Promise<AccountBlockTemplate> {
         const zenon = Zenon.getInstance();
+        let blockTemplate: AccountBlockTemplate | undefined;
 
         try {
             // Validate the complete input, but preserve its exact decimal value.
@@ -72,7 +73,7 @@ export class Transactions {
 
             // Create block template
             logger.info("Creating transaction...");
-            const blockTemplate = AccountBlockTemplate.send(
+            blockTemplate = AccountBlockTemplate.send(
                 toAddress,
                 zts,
                 amountInBaseUnits
@@ -104,6 +105,13 @@ export class Transactions {
 
             return transaction;
         } catch (error: any) {
+            // The publish got no reply, so the node may have accepted the block.
+            if (blockTemplate && error?.outcomeUnknown === true && error.method === "ledger.publishRawTransaction") {
+                throw new Error(
+                    `Transaction outcome unknown: ${error.message}. The node may have accepted block ` +
+                    `${blockTemplate.hash.toString()}. Check whether it is on the ledger before sending again.`
+                );
+            }
             throw new Error(`Transaction failed: ${error.message}`);
         } finally {
             zenon.clearConnection();

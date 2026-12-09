@@ -15,7 +15,7 @@ export type { PowWorkerOptions, ServePowRequestsOptions } from "./pow/index.js";
 //
 // Client exports
 export type { WsClientOptions, WsCloseListener } from "./client/index.js";
-export { WsClient, WebsocketStatus, ZnnClientException } from "./client/index.js";
+export { WsClient, WebsocketStatus, ZnnClientException, DEFAULT_REQUEST_TIMEOUT } from "./client/index.js";
 export { Client } from "./client/interfaces.js";
 
 //
