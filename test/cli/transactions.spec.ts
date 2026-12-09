@@ -6,6 +6,7 @@ import type { Transactions as TransactionsType } from "../../cli/transactions/tr
 import { AccountBlockTemplate } from "../../src/model/nom/accountBlock.js";
 import { Address, TokenStandard, Hash, EMPTY_ADDRESS, ZNN_ZTS, QSR_ZTS } from "../../src/model/primitives/index.js";
 import { extractNumberDecimals } from "../../src/utilities/amounts.js";
+import { ZnnClientException } from "../../src/client/errors.js";
 
 describe("CLI transaction amounts", () => {
     // Exercise the actual CLI source without its webpack-style imports reaching
@@ -16,6 +17,9 @@ describe("CLI transaction amounts", () => {
     }).outputText;
     let Transactions: typeof TransactionsType;
     let submitted: AccountBlockTemplate | undefined;
+    // When set, the stub send hashes the block, as prepareBlock does, then throws this.
+    let sendFailure: Error | undefined;
+    const publishedHash = Hash.parse("ab".repeat(32));
     let calls: {
         walletExists: number;
         initialize: number;
@@ -28,6 +32,7 @@ describe("CLI transaction amounts", () => {
 
     beforeEach(() => {
         submitted = undefined;
+        sendFailure = undefined;
         calls = {
             walletExists: 0,
             initialize: 0,
@@ -45,6 +50,10 @@ describe("CLI transaction amounts", () => {
                 expect(signer).to.equal(keyPair);
                 calls.send++;
                 submitted = block;
+                if (sendFailure) {
+                    block.hash = publishedHash;
+                    throw sendFailure;
+                }
                 return block;
             },
             clearConnection: () => { calls.clearConnection++; }
@@ -145,4 +154,37 @@ describe("CLI transaction amounts", () => {
             });
         });
     }
+
+    describe("when the send fails", () => {
+        const failedWith = async (error: Error) => {
+            sendFailure = error;
+            try {
+                await send("1");
+            } catch (caught) {
+                expect(calls.clearConnection).to.equal(1);
+                return (caught as Error).message;
+            }
+            throw new Error("send did not fail");
+        };
+        const noReply = (method: string) => new ZnnClientException(
+            "Request timed out after 30 seconds", -1, method, [], undefined, true
+        );
+
+        it("prints the block hash when the publish got no reply", async () => {
+            expect(await failedWith(noReply("ledger.publishRawTransaction"))).to.equal(
+                "Transaction outcome unknown: Request timed out after 30 seconds. The node may have accepted block " +
+                `${publishedHash.toString()}. Check whether it is on the ledger before sending again.`
+            );
+        });
+
+        it("reports a failure when the node answered the publish with an error", async () => {
+            const refused = new ZnnClientException("invalid nonce", -32000, "ledger.publishRawTransaction");
+            expect(await failedWith(refused)).to.equal("Transaction failed: invalid nonce");
+        });
+
+        it("reports a failure when a request before the publish got no reply", async () => {
+            expect(await failedWith(noReply("ledger.getFrontierAccountBlock")))
+                .to.equal("Transaction failed: Request timed out after 30 seconds");
+        });
+    });
 });
