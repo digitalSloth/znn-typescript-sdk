@@ -136,6 +136,56 @@ describe("PlasmaApi", () => {
         });
     });
 
+    describe("GetRequiredPowParam JSON", () => {
+        // go-zenon's GetRequiredParam has `Data []byte`, which Go encodes as base64.
+        const wire = {
+            address: ADDRESS,
+            blockType: 2,
+            toAddress: OTHER_ADDRESS,
+            data: "3q2+7w=="
+        };
+
+        it("sends data as base64", () => {
+            const param = new GetRequiredPowParam(
+                Address.parse(ADDRESS), 2, Address.parse(OTHER_ADDRESS), Buffer.from("deadbeef", "hex")
+            );
+
+            expect(param.toJson().data).to.equal(wire.data);
+        });
+
+        it("parses base64 data from go-zenon's wire format", () => {
+            const param = GetRequiredPowParam.fromJson(wire);
+
+            expect(param.address.toString()).to.equal(ADDRESS);
+            expect(param.blockType).to.equal(2);
+            expect(param.toAddress!.toString()).to.equal(OTHER_ADDRESS);
+            expect(param.data!.toString("hex")).to.equal("deadbeef");
+        });
+
+        it("round-trips through toJson() and fromJson()", () => {
+            const param = new GetRequiredPowParam(
+                Address.parse(ADDRESS), 2, Address.parse(OTHER_ADDRESS), Buffer.from("00ff10", "hex")
+            );
+            const parsed = GetRequiredPowParam.fromJson(param.toJson());
+
+            expect(parsed.toJson()).to.deep.equal(param.toJson());
+            expect(parsed.data!.toString("hex")).to.equal("00ff10");
+        });
+
+        it("reads a null toAddress and data, as Go sends nil values, as undefined", () => {
+            const param = GetRequiredPowParam.fromJson({ ...wire, toAddress: null, data: null });
+
+            expect(param.toAddress).to.equal(undefined);
+            expect(param.data).to.equal(undefined);
+        });
+
+        it("still sets toAddress to the address for a receive", () => {
+            const param = GetRequiredPowParam.fromJson({ ...wire, blockType: 3, toAddress: null });
+
+            expect(param.toAddress!.toString()).to.equal(ADDRESS);
+        });
+    });
+
     describe("fuse", () => {
         it("should build a fuse block", async () => {
             const beneficiary = Address.parse(ADDRESS);

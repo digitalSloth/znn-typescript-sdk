@@ -79,12 +79,14 @@ export class GetRequiredPowParam extends Model {
         }
     }
 
+    // Same wire format as go-zenon's GetRequiredParam: `data` is base64 (Go's
+    // encoding of []byte), and a nil toAddress or data is sent as null.
     static fromJson(json: {[key: string]: any}): GetRequiredPowParam {
         return new GetRequiredPowParam(
             Address.parse(json.address),
             json.blockType,
-            json.toAddress !== undefined ? Address.parse(json.toAddress) : undefined,
-            json.data !== undefined ? Buffer.from(json.data, "hex") : undefined
+            json.toAddress != null ? Address.parse(json.toAddress) : undefined,
+            json.data != null ? Buffer.from(json.data, "base64") : undefined
         );
     }
 }

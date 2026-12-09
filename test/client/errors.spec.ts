@@ -24,5 +24,6 @@ describe("ZnnClientException", () => {
         const message = err.toString();
 
         expect(message).to.equal("ZnnClientException [-1]: Simple error");
+        expect(err.outcomeUnknown).to.equal(false);
     });
 });
