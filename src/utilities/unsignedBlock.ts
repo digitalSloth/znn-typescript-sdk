@@ -1,5 +1,6 @@
 import { Buffer } from "buffer";
 import type { AccountBlockTemplate } from "../model/nom/accountBlock.js";
+import type { Momentum } from "../model/nom/momentum.js";
 import { Hash } from "../model/primitives/hash.js";
 import type { Zenon } from "../zenon.js";
 import { computeAccountBlockHashBytes, hasCore, normalizeAccountBlockAmount } from "./accountBlockHash.js";
@@ -12,7 +13,7 @@ import {
     createPreparedUnsignedAccountBlock
 } from "./accountBlockSigning.js";
 import { checkAndSetFields, isReceiveBlock, setDifficulty } from "./block.js";
-import { ZnnAccountBlockException, ZnnBlockUtilitiesException } from "./errors.js";
+import { ZnnAccountBlockException, ZnnBlockUtilitiesException, ZnnPlasmaException } from "./errors.js";
 
 // go-zenon decodes the nonce only from exactly 8 bytes of hex.
 const NONCE_PATTERN = /^[0-9a-f]{16}$/i;
@@ -121,8 +122,9 @@ export async function prepareUnsigned(
     }
     working.amount = normalizeAccountBlockAmount(working.amount, "input");
 
+    let frontierMomentum: Momentum;
     try {
-        working = await checkAndSetFields(zenonInstance, working, payer.address, Buffer.from(payer.publicKey));
+        frontierMomentum = await checkAndSetFields(zenonInstance, working, payer.address, Buffer.from(payer.publicKey));
     } catch (error) {
         if (error instanceof ZnnBlockUtilitiesException) {
             throw new ZnnAccountBlockException(error.message, "RECEIVE_BLOCK_INVALID", "autofill");
@@ -131,10 +133,13 @@ export async function prepareUnsigned(
     }
 
     try {
-        working = await setDifficulty(zenonInstance, working);
+        working = await setDifficulty(zenonInstance, working, frontierMomentum);
     } catch (error) {
-        // setDifficulty only sets Plasma and the nonce, so its own
-        // exception type means the PoW nonce was rejected.
+        if (error instanceof ZnnPlasmaException) {
+            throw new ZnnAccountBlockException(error.message, "INVALID_PLASMA", "plasma");
+        }
+        // Every other exception setDifficulty raises itself comes from
+        // the PoW nonce check.
         if (error instanceof ZnnBlockUtilitiesException) {
             throw new ZnnAccountBlockException(error.message, "INVALID_NONCE", "pow");
         }
