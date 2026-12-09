@@ -5,14 +5,22 @@ export class ZnnClientException extends ZnnSDKException {
     public readonly method?: string;
     public readonly params?: any[];
     public readonly data?: any;
+    /**
+     * True when the request was sent but no reply arrived: the connection
+     * closed, was stopped or was replaced, or `request_timeout` passed. The
+     * node may still have processed such a request, so a rejected
+     * `ledger.publishRawTransaction` may have published its block.
+     */
+    public readonly outcomeUnknown: boolean;
 
-    constructor(message: string, code: number, method?: string, params?: any[], data?: any) {
+    constructor(message: string, code: number, method?: string, params?: any[], data?: any, outcomeUnknown = false) {
         super(message);
         this.name = "ZnnClientException";
         this.code = code;
         this.method = method;
         this.params = params;
         this.data = data;
+        this.outcomeUnknown = outcomeUnknown;
     }
 
     toString(): string {

@@ -17,6 +17,11 @@ export class Hash {
         if (hash.length != 2 * Hash.coreSize) {
             throw Error("invalid hash length");
         }
+        // Buffer.from(hex) stops at the first non-hex character and returns
+        // a shorter buffer, so the characters are checked first.
+        if (!/^[0-9a-fA-F]+$/.test(hash)) {
+            throw Error("invalid hash: expected hex characters only");
+        }
         return new Hash(Buffer.from(hash, "hex"));
     }
 
