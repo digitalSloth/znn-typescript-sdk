@@ -14,3 +14,5 @@ export {
     outboxProofRoot,
 } from "./withdrawal.js";
 export type { OutboxWithdrawal } from "./withdrawal.js";
+export { decodeBatchCommitment, SettlementBatchCommitmentError } from "./batch-commitment.js";
+export type { BatchCommitment, BatchCommitmentAssetFlow, BatchCommitmentVersions } from "./batch-commitment.js";
