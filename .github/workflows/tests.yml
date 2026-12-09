@@ -35,7 +35,8 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:browser
 
-  # Fails on a high or critical advisory in the packages users install.
+  # Fails on a high or critical advisory in this repo's resolved runtime tree
+  # (overrides applied). A consumer's install can resolve a different tree.
   # Reads package-lock.json only, so it needs no npm ci.
   audit:
     runs-on: ubuntu-latest
