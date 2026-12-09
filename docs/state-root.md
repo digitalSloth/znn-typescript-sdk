@@ -87,10 +87,10 @@ All integers are big-endian.
 | leaf hash (zero for an absence proof) | 32 bytes |
 | sibling bitmap | 32 bytes |
 | sibling count (must equal the bitmap's set bits) | 2 bytes |
-| siblings | 32 bytes each |
+| siblings (each must be non-zero) | 32 bytes each |
 | value (inclusion proofs only): length, then bytes | 4 bytes + length |
 
-Trailing bytes are rejected.
+Trailing bytes are rejected. An empty sibling is encoded by leaving its bitmap bit unset. A stored all-zero sibling would give the same proof a second valid encoding, so the decoder rejects it.
 
 ---
 

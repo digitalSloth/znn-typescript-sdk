@@ -41,6 +41,10 @@ describe("smt-v1-test-vectors", () => {
                 const root = Hash.parse(vector.expected_root);
                 const path = Hash.parse(proof.key);
                 const serialized = bytes(proof.serialized);
+                const decoded = decodeSmtProof(serialized);
+                for (const sibling of decoded.siblings.values()) {
+                    expect(sibling.some((byte) => byte !== 0), "stored sibling is canonical").to.equal(true);
+                }
 
                 if (proof.present) {
                     expect(verifyProofByPath(root, path, bytes(proof.value ?? ""), serialized)).to.equal(true);
@@ -79,6 +83,95 @@ describe("smt-v1-test-vectors", () => {
             const bad = Uint8Array.from(base);
             bad[1 + 32 + 32 + 32 + 1] += 1;
             expect(() => decodeSmtProof(bad)).to.throw(SmtProofError);
+        });
+
+        it("rejects an existing stored sibling overwritten with zero bytes", () => {
+            const vector = suite.vectors.find((item: { id: string }) => item.id === "SMT-004");
+            const proof: ProofVector = vector.expected_inclusion_proof;
+            const root = Hash.parse(vector.expected_root);
+            const path = Hash.parse(proof.key);
+            const value = bytes(proof.value ?? "");
+            const damaged = bytes(proof.serialized);
+            expect(decodeSmtProof(damaged).siblings.size).to.equal(1);
+            expect(verifyProofByPath(root, path, value, damaged)).to.equal(true);
+
+            // Skip the flags, path, leaf hash, bitmap, and sibling count.
+            const siblingStart = 1 + 32 + 32 + 32 + 2;
+            damaged.fill(0, siblingStart, siblingStart + 32);
+            expect(() => decodeSmtProof(damaged)).to.throw(SmtProofError, "zero sibling stored");
+            expect(() => verifyProofByPath(root, path, value, damaged))
+                .to.throw(SmtProofError, "zero sibling stored");
+        });
+
+        // An unset bitmap bit and a stored all-zero sibling rebuild the same node. Without the
+        // non-zero rule, setting an unset bit and inserting 32 zero bytes gives a second
+        // encoding of a proof that still verifies against the real root.
+        const withZeroSiblingInserted = (serialized: Uint8Array): Uint8Array => {
+            const bitmapStart = 1 + 32 + 32;
+            const countStart = bitmapStart + 32;
+            const header = Uint8Array.from(serialized.subarray(0, countStart + 2));
+            // Every bit before the first unset one is set, so the new sibling is stored at
+            // position `bit` among the stored siblings.
+            let bit = 0;
+            while ((header[bitmapStart + (bit >> 3)] >> (7 - (bit & 7))) & 1) bit++;
+            header[bitmapStart + (bit >> 3)] |= 0x80 >> (bit & 7);
+            const count = new DataView(header.buffer);
+            count.setUint16(countStart, count.getUint16(countStart) + 1);
+
+            const at = countStart + 2 + 32 * bit;
+            const out = new Uint8Array(serialized.length + 32);
+            out.set(header);
+            out.set(serialized.subarray(header.length, at), header.length);
+            out.set(serialized.subarray(at), at + 32);
+            return out;
+        };
+
+        const proofOf = (id: string, present: boolean) => {
+            const vector = suite.vectors.find((item: { id: string }) => item.id === id);
+            const proof: ProofVector = present ? vector.expected_inclusion_proof : vector.expected_non_inclusion_proof;
+            return { root: Hash.parse(vector.expected_root), path: Hash.parse(proof.key), proof };
+        };
+
+        it("rejects a zero sibling inserted into an inclusion proof", () => {
+            const { root, path, proof } = proofOf("SMT-002", true);
+            const value = bytes(proof.value ?? "");
+            const serialized = bytes(proof.serialized);
+            expect(decodeSmtProof(serialized).siblings.size).to.equal(0);
+            expect(verifyProofByPath(root, path, value, serialized)).to.equal(true);
+
+            const malleated = withZeroSiblingInserted(serialized);
+            expect(() => decodeSmtProof(malleated)).to.throw(SmtProofError, "zero sibling stored");
+            expect(() => verifyProofByPath(root, path, value, malleated))
+                .to.throw(SmtProofError, "zero sibling stored");
+        });
+
+        it("rejects a zero sibling inserted into an absence proof", () => {
+            const { root, path, proof } = proofOf("SMT-002", false);
+            const serialized = bytes(proof.serialized);
+            expect(decodeSmtProof(serialized).siblings.size).to.equal(1);
+            expect(verifyAbsenceByPath(root, path, serialized)).to.equal(true);
+
+            const malleated = withZeroSiblingInserted(serialized);
+            expect(() => decodeSmtProof(malleated)).to.throw(SmtProofError, "zero sibling stored");
+            expect(() => verifyAbsenceByPath(root, path, malleated))
+                .to.throw(SmtProofError, "zero sibling stored");
+        });
+
+        it("rejects a zero sibling inserted into every fixture proof", () => {
+            let checked = 0;
+            for (const vector of suite.vectors) {
+                for (const present of [true, false]) {
+                    const proof: ProofVector | undefined = present
+                        ? vector.expected_inclusion_proof
+                        : vector.expected_non_inclusion_proof;
+                    if (!proof) continue;
+                    const malleated = withZeroSiblingInserted(bytes(proof.serialized));
+                    expect(() => decodeSmtProof(malleated), `${vector.id} ${present ? "inclusion" : "absence"}`)
+                        .to.throw(SmtProofError, "zero sibling stored");
+                    checked++;
+                }
+            }
+            expect(checked).to.equal(17);
         });
 
         it("rejects a leaf hash that does not match the value", () => {
