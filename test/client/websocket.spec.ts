@@ -1,7 +1,7 @@
 import { expect } from "chai";
 import { WebsocketStatus, WsClient } from "../../src/client/websocket.js";
 import { ZnnClientException } from "../../src/client/errors.js";
-import { deadNode, liveNode } from "./test-nodes.js";
+import { deadNode, liveNode, reply, rpcNode } from "./test-nodes.js";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const FAST_RETRY = { reconnect_interval: 50 };
@@ -82,6 +82,8 @@ describe("WsClient", () => {
         expect(error!.code).to.equal(500);
         expect(error!.method).to.equal("ledger.getFrontierMomentum");
         expect(error!.data).to.deep.equal({ info: "boom" });
+        // The node replied, so the outcome is known.
+        expect(error!.outcomeUnknown).to.equal(false);
     });
 
     it("should clear subscriptions and stop without a websocket client", () => {
@@ -247,6 +249,162 @@ describe("WsClient", () => {
             const err = await rejection(client.sendRequest("ledger.getFrontierMomentum", []));
 
             expect(err.message).to.equal("No connection to the Zenon node (code=NETWORK_ERROR)");
+            await node.close();
+        });
+    });
+
+    describe("in-flight requests", () => {
+        it("resolves with the node's reply", async () => {
+            const node = await rpcNode((request, socket) => reply(socket, request, { height: 7 }));
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, FAST_RETRY);
+
+            expect(await client.sendRequest("ledger.getFrontierMomentum", [])).to.deep.equal({ height: 7 });
+            client.stop();
+            await node.close();
+        });
+
+        it("rejects a request when the connection drops before the reply", async () => {
+            const node = await rpcNode((_request, socket) => socket.terminate());
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, FAST_RETRY);
+
+            const err = await rejection(client.sendRequest("ledger.publishRawTransaction", [{}]));
+
+            expect(err).to.be.instanceOf(ZnnClientException);
+            expect(err.message).to.equal("Connection closed before the node replied (code 1006)");
+            expect((err as ZnnClientException).method).to.equal("ledger.publishRawTransaction");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
+            client.stop();
+            await node.close();
+        });
+
+        it("rejects a request still waiting for a reply on stop()", async () => {
+            const node = await rpcNode(() => undefined);
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, FAST_RETRY);
+
+            const pending = rejection(client.sendRequest("ledger.getFrontierMomentum", []));
+            await wait(50);
+            client.stop();
+            const err = await pending;
+
+            expect(err).to.be.instanceOf(ZnnClientException);
+            expect(err.message).to.equal("Connection stopped");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
+            await node.close();
+        });
+
+        it("rejects a request still waiting for a reply when initialize() replaces the connection", async () => {
+            const silent = await rpcNode(() => undefined);
+            const next = await liveNode();
+            const client = new WsClient(silent.url);
+            await client.initialize(silent.url, 1000, FAST_RETRY);
+
+            const pending = rejection(client.sendRequest("ledger.getFrontierMomentum", []));
+            await wait(50);
+            await client.initialize(next.url, 1000, FAST_RETRY);
+            const err = await pending;
+
+            expect(err).to.be.instanceOf(ZnnClientException);
+            expect(err.message).to.equal("Connection replaced by a new initialize()");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
+            client.stop();
+            await silent.close();
+            await next.close();
+        });
+
+        it("rejects a request the node does not answer within request_timeout", async () => {
+            const node = await rpcNode(() => undefined);
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, { ...FAST_RETRY, request_timeout: 200 });
+
+            const started = Date.now();
+            const err = await rejection(client.sendRequest("ledger.getFrontierMomentum", []));
+
+            expect(err).to.be.instanceOf(ZnnClientException);
+            expect(err.message).to.equal("Request timed out after 0.2 seconds");
+            expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
+            expect(Date.now() - started).to.be.at.least(190);
+            expect(client.status()).to.equal(WebsocketStatus.Running);
+            client.stop();
+            await node.close();
+        });
+
+        it("keeps answering later requests after one times out", async () => {
+            const node = await rpcNode((request, socket) => {
+                const delay = request.method === "slow" ? 300 : 0;
+                setTimeout(() => reply(socket, request, request.method), delay);
+            });
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, { ...FAST_RETRY, request_timeout: 100 });
+
+            const err = await rejection(client.sendRequest("slow", []));
+            const result = await client.sendRequest("fast", []);
+            await wait(300);
+
+            expect(err.message).to.equal("Request timed out after 0.1 seconds");
+            expect(result).to.equal("fast");
+            client.stop();
+            await node.close();
+        });
+
+        describe("after restart()", () => {
+            // The first request drops the connection; reconnect is off, so the
+            // client stays Running with a closed socket until restart().
+            async function droppedClient(options: object) {
+                const node = await rpcNode((request, socket) => {
+                    if (request.method === "drop") socket.terminate();
+                });
+                const client = new WsClient(node.url);
+                await client.initialize(node.url, 1000, { reconnect: false, ...options });
+                await rejection(client.sendRequest("drop", []));
+                return { node, client };
+            }
+
+            // Fails fast instead of waiting out the 30 s default.
+            const settled = (promise: Promise<unknown>) =>
+                Promise.race([rejection(promise), wait(1000).then(() => new Error("still waiting after 1 s"))]);
+
+            // Cleans up in finally, so a failed assertion cannot leave an
+            // open socket that keeps the test run alive.
+            it("keeps the request_timeout from initialize()", async () => {
+                const { node, client } = await droppedClient({ request_timeout: 150 });
+                try {
+                    await client.restart();
+                    const err = await settled(client.sendRequest("ledger.getFrontierMomentum", []));
+
+                    expect(err.message).to.equal("Request timed out after 0.15 seconds");
+                    expect(client.status()).to.equal(WebsocketStatus.Running);
+                } finally {
+                    client.stop();
+                    await node.close();
+                }
+            });
+
+            it("uses the options passed to restart() instead", async () => {
+                const { node, client } = await droppedClient({ request_timeout: 150 });
+                try {
+                    await client.restart({ request_timeout: 100 });
+                    const err = await settled(client.sendRequest("ledger.getFrontierMomentum", []));
+
+                    expect(err.message).to.equal("Request timed out after 0.1 seconds");
+                } finally {
+                    client.stop();
+                    await node.close();
+                }
+            });
+        });
+
+        it("waits without a limit when request_timeout is 0", async () => {
+            const node = await rpcNode((request, socket) => {
+                setTimeout(() => reply(socket, request, "late"), 300);
+            });
+            const client = new WsClient(node.url);
+            await client.initialize(node.url, 1000, { ...FAST_RETRY, request_timeout: 0 });
+
+            expect(await client.sendRequest("ledger.getFrontierMomentum", [])).to.equal("late");
+            client.stop();
             await node.close();
         });
     });

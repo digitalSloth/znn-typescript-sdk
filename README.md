@@ -274,11 +274,13 @@ await zenon.initialize('https://node.zenonhub.io:35997');
 
 `initialize` closes any connection the instance already holds before it connects. If the node does not answer within `timeout` (default 30 s), it rejects with `Error: Timeout after <n> seconds`, closes the socket, and clears `zenon.client`, so nothing keeps retrying the unreachable node.
 
+On a WebSocket connection each request waits up to `wsOptions.request_timeout` milliseconds for its reply (default 30000, `0` for no limit). A request also rejects when the connection drops or is closed before the reply arrives. Such a rejection is a `ZnnClientException` with `outcomeUnknown` set to `true`. If `send` or `ledger.publishRawTransaction` rejects this way, the node may still have accepted the block: look it up with `ledger.getAccountBlockByHash(block.hash)` before sending it again.
+
 > **Note:** WebSocket connections automatically reconnect if dropped, and the default settings are suitable for most use cases. However, reconnect (like all timers) cannot run while the main thread is blocked. The built-in PoW generator is synchronous, so long PoW can starve the heartbeat/reconnect machinery and the node may close the connection before the transaction publishes. To avoid this, run PoW off the main thread with [`Zenon.usePowWorker`](#zenonusepowworker-powworker) (or a custom [`setPowProvider`](#zenonsetpowproviderprovider-powprovider-void)).
 
 ##### `clearConnection(): void`
 
-Disconnect and clean up resources. It also cancels any scheduled reconnect, and a connect still in progress rejects with `Error: Connection stopped`.
+Disconnect and clean up resources. It also cancels any scheduled reconnect, and a connect or request still in progress rejects with `Connection stopped`.
 
 ```javascript
 zenon.clearConnection();
