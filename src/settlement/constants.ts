@@ -10,6 +10,8 @@ export const DeploymentExpiryWindow = 2880;
 export const MaxInputGas = 100_000_000n;
 // Steps in one MerkleProof, for any batch root.
 export const MaxMerkleProofDepth = 32;
+// Entries in one batch's asset flow summary.
+export const MaxAssetsPerBatch = 16;
 // Percent of each settled fee burned.
 export const FeeBurnShare = 30;
 

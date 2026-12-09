@@ -2,8 +2,23 @@ import { Buffer } from "buffer";
 import { Address } from "../model/primitives/address.js";
 import { Hash } from "../model/primitives/hash.js";
 import { toBigInt } from "../utilities/bignumber.js";
+import { MaxAssetsPerBatch } from "./constants.js";
 
-const VERSIONS = {
+/** The nine version fields at the start of a BatchCommitment, in wire order. */
+export interface BatchCommitmentVersions {
+    protocolVersion: number;
+    runtimeProfileVersion: number;
+    meteringVersion: number;
+    serializationVersion: number;
+    stateDiffVersion: number;
+    executionResultVersion: number;
+    receiptVersion: number;
+    outboxVersion: number;
+    daModeVersion: number;
+}
+
+// The only value Phase 1 accepts for each version field.
+const VERSIONS: Readonly<BatchCommitmentVersions> = {
     protocolVersion: 1,
     runtimeProfileVersion: 1,
     meteringVersion: 1,
@@ -13,9 +28,7 @@ const VERSIONS = {
     receiptVersion: 1,
     outboxVersion: 1,
     daModeVersion: 1,
-} as const;
-
-const MAX_ASSETS_PER_BATCH = 16;
+};
 
 export class SettlementBatchCommitmentError extends Error {
     constructor(message: string) {
@@ -31,7 +44,7 @@ export interface BatchCommitmentAssetFlow {
 }
 
 export interface BatchCommitment {
-    versions: typeof VERSIONS;
+    versions: BatchCommitmentVersions;
     domainId: number;
     batchId: bigint;
     firstInputSeq: bigint;
@@ -101,7 +114,7 @@ class BatchCommitmentReader {
 
 function decodeAssetFlowSummary(reader: BatchCommitmentReader): BatchCommitmentAssetFlow[] {
     const count = reader.u32();
-    if (count > MAX_ASSETS_PER_BATCH) {
+    if (count > MaxAssetsPerBatch) {
         throw new SettlementBatchCommitmentError("too many asset flow entries");
     }
 
