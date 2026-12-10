@@ -311,6 +311,8 @@ const tx = await zenon.send(blockTemplate, keyPair);
 console.log('Hash:', tx.hash.toString());
 ```
 
+`send` and `prepareBlock` first check `blockTemplate.amount` and convert it to a `bigint`. It must be a `bigint`, an integer `number`, or a decimal or `0x`-hex string from 0 to 2^256-1. Anything else, such as `-1`, `1.5` or `"1e3"`, throws a `ZnnAccountBlockException` with code `INVALID_TEMPLATE` before any request is sent. `zenon.prepareUnsigned` applies the same check.
+
 ##### `prepareBlock(blockTemplate: AccountBlockTemplate, keyPair: KeyPair): Promise<AccountBlockTemplate>`
 
 Prepare a block for publishing — autofill fields, run PoW (if required), and set the hash and signature — **without** publishing it. This is the publish-free portion of `send`, and lets you control the connection lifecycle around PoW. For example, you can verify or restart the WebSocket connection after PoW completes but before publishing:
