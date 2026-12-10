@@ -4,7 +4,8 @@ import type { Address } from "../model/primitives/address.js";
 import type { HashHeight } from "../model/primitives/hashHeight.js";
 import type { TokenStandard } from "../model/primitives/tokenStandard.js";
 import type { BigNumberish } from "./bignumber.js";
-import { numberOrStringToBytes, numberToBytes, zeroPad } from "./bytes.js";
+import { numberToBytes, zeroPad } from "./bytes.js";
+import { numberOrStringToBytes } from "./bignumber.js";
 import { ZnnAccountBlockException, type ZnnAccountBlockExceptionStage } from "./errors.js";
 
 /**

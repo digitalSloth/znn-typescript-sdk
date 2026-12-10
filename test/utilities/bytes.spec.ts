@@ -14,12 +14,11 @@ import {
     isHexString,
     isInteger,
     isObject,
-    numberOrStringToBytes,
     numberToBytes,
-    stringToBytes,
     stripZeros,
     zeroPad
 } from "../../src/utilities/bytes.js";
+import { numberOrStringToBytes, stringToBytes } from "../../src/utilities/bignumber.js";
 
 describe("Bytes", () => {
 

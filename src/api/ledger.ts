@@ -1,4 +1,4 @@
-import { MEMORY_POOL_PAGE_SIZE, RPC_MAX_PAGE_SIZE } from "../zenon.js";
+import { MEMORY_POOL_PAGE_SIZE, RPC_MAX_PAGE_SIZE } from "../config.js";
 import {
     AccountBlockTemplate, AccountInfo,
     AccountBlock, AccountBlockList,

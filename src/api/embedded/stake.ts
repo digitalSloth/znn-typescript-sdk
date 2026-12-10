@@ -1,5 +1,5 @@
 import { Api } from "../base.js";
-import { RPC_MAX_PAGE_SIZE } from "../../zenon.js";
+import { RPC_MAX_PAGE_SIZE } from "../../config.js";
 import { Address, Hash, STAKE_ADDRESS, ZNN_ZTS } from "../../model/primitives/index.js";
 import { StakeList, RewardHistoryList, UncollectedReward } from "../../model/embedded/index.js";
 import { AccountBlockTemplate } from "../../model/nom/accountBlock.js";
