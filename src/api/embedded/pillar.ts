@@ -1,5 +1,5 @@
 import { Api } from "../base.js";
-import { RPC_MAX_PAGE_SIZE } from "../../zenon.js";
+import { RPC_MAX_PAGE_SIZE } from "../../config.js";
 import {Address, PILLAR_ADDRESS, QSR_ZTS, ZNN_ZTS} from "../../model/primitives/index.js";
 import {
     PillarInfo,

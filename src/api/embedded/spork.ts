@@ -1,6 +1,6 @@
 import { Api } from "../base.js";
 import { Hash, SPORK_ADDRESS, ZNN_ZTS } from "../../model/primitives/index.js";
-import { RPC_MAX_PAGE_SIZE } from "../../zenon.js";
+import { RPC_MAX_PAGE_SIZE } from "../../config.js";
 import { SporkList } from "../../model/embedded/spork.js";
 import { AccountBlockTemplate } from "../../model/nom/accountBlock.js";
 import { Spork as SporkContract } from "../../embedded/index.js";

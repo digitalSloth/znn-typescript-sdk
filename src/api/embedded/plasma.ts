@@ -1,5 +1,5 @@
 import { BigNumberish } from "../../utilities/bignumber.js";
-import { MEMORY_POOL_PAGE_SIZE, RPC_MAX_PAGE_SIZE } from "../../zenon.js";
+import { MEMORY_POOL_PAGE_SIZE, RPC_MAX_PAGE_SIZE } from "../../config.js";
 import { Api } from "../base.js";
 import { Plasma } from "../../embedded/plasma.js";
 import { FusionEntryList, GetRequiredPowParam, GetRequiredPowResponse, PlasmaInfo } from "../../model/embedded/plasma.js";

@@ -5,7 +5,7 @@
 
 import { isNode } from "../utilities/global.js";
 import { Logger } from "../utilities/logger.js";
-import { Zenon } from "../zenon.js";
+import { getPowBasePath } from "../config.js";
 import { resolvePowUrls } from "./powWorker.js";
 
 let powModule: any = null;
@@ -67,7 +67,7 @@ export async function init(): Promise<void> {
             } else {
                 logger.info("[PoW Init] Browser environment");
 
-                const basePath = Zenon.getPowBasePath() || "./";
+                const basePath = getPowBasePath() || "./";
                 const { powJsUrl, powWasmUrl } = resolvePowUrls(basePath);
 
                 logger.info(`[PoW Init] Loading from: ${powJsUrl}`);

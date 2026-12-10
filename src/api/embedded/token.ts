@@ -1,5 +1,5 @@
 import { Api } from "../base.js";
-import { RPC_MAX_PAGE_SIZE } from "../../zenon.js";
+import { RPC_MAX_PAGE_SIZE } from "../../config.js";
 import { Address, TOKEN_ADDRESS, TokenStandard, ZNN_ZTS } from "../../model/primitives/index.js";
 import { AccountBlockTemplate, Token, TokenList } from "../../model/nom/index.js";
 import { Token as TokenContract } from "../../embedded/token.js"

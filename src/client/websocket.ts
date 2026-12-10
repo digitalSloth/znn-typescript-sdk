@@ -1,5 +1,5 @@
 import { ErrorCode, Logger } from "../utilities/logger.js";
-import { Zenon } from "../zenon.js";
+import { getChainIdentifier } from "../config.js";
 import { Client as ClientInterface } from "./interfaces.js";
 import { ZnnClientException } from "./errors.js";
 import { DEFAULT_REQUEST_TIMEOUT } from "./timeout.js";
@@ -130,7 +130,7 @@ export class WsClient implements ClientInterface {
         this._wsRpc2Client = socket;
 
         logger.info(
-            `Initializing websocket connection to:${this.url} on chainIdentifier ${Zenon.getChainIdentifier()}`
+            `Initializing websocket connection to:${this.url} on chainIdentifier ${getChainIdentifier()}`
         );
 
         // register listeners on subscribe events

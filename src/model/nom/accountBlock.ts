@@ -8,7 +8,7 @@ import {
 } from "../primitives/index.js";
 import { Model } from "../base.js";
 import { Token } from "./token.js";
-import { Zenon } from "../../zenon.js";
+import { getChainIdentifier } from "../../config.js";
 import { arrayify } from "../../utilities/bytes.js";
 
 export enum BlockTypeEnum {
@@ -85,7 +85,7 @@ export class AccountBlockTemplate extends Model {
     constructor(options: AccountBlockTemplateOptions) {
         super();
         this.version = options.version ?? 1;
-        this.chainIdentifier = options.chainIdentifier ?? Zenon.getChainIdentifier();
+        this.chainIdentifier = options.chainIdentifier ?? getChainIdentifier();
         this.blockType = options.blockType;
         this.hash = options.hash ?? EMPTY_HASH;
         this.previousHash = options.previousHash ?? EMPTY_HASH;

@@ -1,5 +1,4 @@
 import { Buffer } from "buffer";
-import { BigNumberish, toBigInt } from "./bignumber.js";
 import { Logger } from "./logger.js";
 
 const logger = Logger.globalLogger();
@@ -315,27 +314,3 @@ export function numberToBytes(num: number, numBytes: number): Buffer {
     }
     return Buffer.from(byteArray.reverse());
 }
-
-/**
- * Convert string representation of big number to Buffer
- * Simplified to use existing utility functions
- */
-export function stringToBytes(str: string, numBytes: number): Buffer {
-    const value = toBigInt(str);
-    let hex = value.toString(16);
-    if (hex.length % 2) hex = "0" + hex;
-    const bytes = arrayify("0x" + hex);
-    return Buffer.from(zeroPad(bytes, numBytes));
-}
-
-export function numberOrStringToBytes(input: number | string | BigNumberish): Buffer {
-    if (typeof input === "number") {
-        return numberToBytes(input, 32);
-    } else if (typeof input === "string") {
-        return stringToBytes(input, 32);
-    } else {
-        // BigNumber
-        return stringToBytes(input.toString(), 32);
-    }
-}
-
