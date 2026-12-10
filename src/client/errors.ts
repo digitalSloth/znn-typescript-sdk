@@ -6,10 +6,13 @@ export class ZnnClientException extends ZnnSDKException {
     public readonly params?: any[];
     public readonly data?: any;
     /**
-     * True when the request was sent but no reply arrived: the connection
-     * closed, was stopped or was replaced, or `request_timeout` passed. The
-     * node may still have processed such a request, so a rejected
-     * `ledger.publishRawTransaction` may have published its block.
+     * True when the request may have reached the node but no reply arrived:
+     * `request_timeout` passed, or the connection closed, was stopped or was
+     * replaced (WebSocket), or the HTTP connection failed or the response was
+     * not a JSON-RPC reply (HTTP). The node may still have processed such a
+     * request, so a rejected `ledger.publishRawTransaction` may have published
+     * its block. False when the node replied with an error, or when the
+     * request could not have been sent.
      */
     public readonly outcomeUnknown: boolean;
 

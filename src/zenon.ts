@@ -75,7 +75,8 @@ export class Zenon {
      */
     async initialize(serverUrl = this.defaultServerUrl, timeout = 30000, wsOptions?: WsClientOptions) {
         this.clearConnection();
-        const client = newClient(serverUrl);
+        // request_timeout applies to an HTTP client as well.
+        const client = newClient(serverUrl, { request_timeout: wsOptions?.request_timeout });
         this.client = client;
 
         // If it's a WebSocket client, initialize it

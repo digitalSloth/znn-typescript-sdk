@@ -55,6 +55,8 @@ A connect that times out rejects with `Error: Timeout after <n> seconds` and sto
 
 A request waiting for a reply rejects with a `ZnnClientException` when the node does not answer within `request_timeout` (`Request timed out after <n> seconds`), when the connection drops first (`Connection closed before the node replied (code <code>)`), or when `clearConnection()` or a new `initialize()` closes the connection. These rejections have `outcomeUnknown` set to `true`. A rejected `ledger.publishRawTransaction` (and so a rejected `zenon.send`) does not mean the node refused the block: it may have arrived before the connection closed. Look the block up with `zenon.ledger.getAccountBlockByHash(block.hash)` before sending it again.
 
+An HTTP connection applies the same `request_timeout` (`zenon.initialize(url, timeout, { request_timeout })`). It also sets `outcomeUnknown` when the connection fails after it was opened, or when the response is not a JSON-RPC reply.
+
 To react when an open connection drops, register a listener on the `WsClient`:
 
 ```javascript

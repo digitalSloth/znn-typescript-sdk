@@ -2,6 +2,7 @@ import { ErrorCode, Logger } from "../utilities/logger.js";
 import { Zenon } from "../zenon.js";
 import { Client as ClientInterface } from "./interfaces.js";
 import { ZnnClientException } from "./errors.js";
+import { DEFAULT_REQUEST_TIMEOUT } from "./timeout.js";
 import { Client as WebSocketClient } from "rpc-websockets";
 
 const logger = Logger.globalLogger();
@@ -22,12 +23,12 @@ export interface WsClientOptions {
     /**
      * Milliseconds a request waits for the node's reply before it rejects.
      * 0 waits without a limit. Defaults to {@link DEFAULT_REQUEST_TIMEOUT}.
+     * `Zenon.initialize` applies it to HTTP connections too.
      */
     request_timeout?: number;
 }
 
-/** Default {@link WsClientOptions.request_timeout}, in milliseconds. */
-export const DEFAULT_REQUEST_TIMEOUT = 30000;
+export { DEFAULT_REQUEST_TIMEOUT };
 
 type WSSubscriptionCallback = (data: any[]) => void;
 

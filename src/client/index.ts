@@ -1,5 +1,5 @@
 export type { Client } from "./interfaces.js"
 export { WSUpdateStream, WsClient, WebsocketStatus, DEFAULT_REQUEST_TIMEOUT, type WsClientOptions, type WsCloseListener } from "./websocket.js"
-export { HttpClient } from "./http.js"
+export { HttpClient, type HttpClientOptions } from "./http.js"
 export { newClient } from "./factory.js"
 export { ZnnClientException } from "./errors.js"
