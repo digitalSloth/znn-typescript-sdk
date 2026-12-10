@@ -5,7 +5,7 @@ import { type Address, EMPTY_HASH, Hash, HashHeight } from "../model/primitives/
 import { generate as generatePoW } from "../pow/pow.js";
 import { KeyPair } from "../wallet/keyPair.js";
 import { Zenon } from "../zenon.js";
-import { getTxHash } from "./accountBlockHash.js";
+import { getTxHash, normalizeAccountBlockAmount } from "./accountBlockHash.js";
 import { Logger } from "./logger.js";
 import { ZnnBlockUtilitiesException } from "./errors.js";
 
@@ -167,12 +167,20 @@ function setHashAndSignature(
  * This is the publish-free portion of {@link send}. It lets consumers control
  * the connection lifecycle around PoW — for example, verifying or restarting
  * the WebSocket connection between preparing the block and publishing it.
+ *
+ * `amount` is checked and converted to a bigint first, as in
+ * `prepareUnsigned`: a negative, fractional, out-of-range or malformed amount
+ * throws `ZnnAccountBlockException` (`INVALID_TEMPLATE` / `input`) before any
+ * request is made.
  */
 export async function prepareBlock(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
     currentKeyPair: KeyPair
 ): Promise<AccountBlockTemplate> {
+    // Otherwise the hash would cover a different value than the JSON amount
+    // the node parses, and the node would refuse the signed block.
+    transaction.amount = normalizeAccountBlockAmount(transaction.amount, "input");
     transaction = await checkAndSetFields(
         zenonInstance,
         transaction,

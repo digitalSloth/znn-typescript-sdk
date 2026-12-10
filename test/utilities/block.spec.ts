@@ -9,6 +9,7 @@ import {
     ZNN_ZTS
 } from "../../src/model/primitives/index.js";
 import { KeyPair } from "../../src/wallet/keyPair.js";
+import { ZnnAccountBlockException } from "../../src/utilities/errors.js";
 
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
@@ -666,6 +667,77 @@ describe("Block Utilities", () => {
             expect(result.hash.toString()).to.have.length(64);
             expect(result.signature.length).to.be.greaterThan(0);
             expect(result.address.toString()).to.equal(keyPair.getAddress().toString());
+        });
+
+        describe("amount", () => {
+            const keyPair = KeyPair.fromPrivateKey(Buffer.alloc(32, 9));
+            const sendOf = (amount: unknown) => new AccountBlockTemplate({
+                blockType: BlockTypeEnum.UserSend,
+                toAddress: Address.parse(ADDRESS_B),
+                amount: amount as bigint,
+                tokenStandard: ZNN_ZTS,
+                data: Buffer.from([])
+            });
+            // Counts node requests, so a rejection can be shown to come first.
+            const countingZenon = () => {
+                const calls: string[] = [];
+                const zenon = makeZenon({
+                    ledger: {
+                        getFrontierAccountBlock: async () => { calls.push("getFrontierAccountBlock"); return null; },
+                        publishRawTransaction: async (tx: AccountBlockTemplate) => { calls.push("publish"); return tx; }
+                    }
+                });
+                return { zenon: zenon as unknown as Zenon, calls };
+            };
+            const rejection = async (promise: Promise<unknown>): Promise<ZnnAccountBlockException> => {
+                try {
+                    await promise;
+                } catch (err) {
+                    return err as ZnnAccountBlockException;
+                }
+                throw new Error("expected a rejection");
+            };
+            const mockZenon = () => makeZenon() as unknown as Zenon;
+
+            it("rejects amounts the hash would not match, before any request", async () => {
+                for (const amount of [-1, 1.5, -1n, 2n ** 256n, "-1", "1.5", "1e3", "", "0x", "12abc"]) {
+                    const { zenon, calls } = countingZenon();
+                    const error = await rejection(prepareBlock(zenon, sendOf(amount), keyPair));
+                    expect(error, `amount ${String(amount)}`).to.be.instanceOf(ZnnAccountBlockException);
+                    expect(error.code).to.equal("INVALID_TEMPLATE");
+                    expect(error.stage).to.equal("input");
+                    expect(calls, `amount ${String(amount)}`).to.deep.equal([]);
+                }
+            });
+
+            it("rejects them in send() too, without publishing", async () => {
+                const { zenon, calls } = countingZenon();
+                const error = await rejection(send(zenon, sendOf(-1), keyPair));
+                expect(error).to.be.instanceOf(ZnnAccountBlockException);
+                expect(calls).to.deep.equal([]);
+            });
+
+            it("hashes and serializes a hex string amount as the same value", async () => {
+                const result = await prepareBlock(mockZenon(), sendOf("0x10"), keyPair);
+
+                expect(result.amount).to.equal(16n);
+                expect(result.toJson().amount).to.equal("16");
+                expect(getTxHash(result).toString()).to.equal(result.hash.toString());
+            });
+
+            it("hashes and serializes an integer number above 2^53 as the same value", async () => {
+                const result = await prepareBlock(mockZenon(), sendOf(2 ** 60), keyPair);
+
+                expect(result.toJson().amount).to.equal("1152921504606846976");
+                expect(getTxHash(result).toString()).to.equal(result.hash.toString());
+            });
+
+            it("still accepts bigint, safe integer and decimal string amounts", async () => {
+                for (const [amount, expected] of [[100n, "100"], [100, "100"], ["100", "100"], [0n, "0"]] as const) {
+                    const result = await prepareBlock(mockZenon(), sendOf(amount), keyPair);
+                    expect(result.toJson().amount).to.equal(expected);
+                }
+            });
         });
     });
 });
