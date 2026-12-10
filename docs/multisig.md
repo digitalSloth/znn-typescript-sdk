@@ -8,13 +8,13 @@ Complete guide to creating and managing mutable, protocol-level X-of-N multisig 
 
 A multisig account has its own address, but unlike a normal user address its `{signers, threshold}` policy is **mutable consensus state** — it can be rotated later (subject to a maturity delay) without changing the address.
 
-Because a multisig block must be signed by multiple independent parties — often on different machines — this SDK does not sign multisig blocks the same way it signs a normal single-keypair transaction. Instead it exposes three composable primitives:
+A multisig block is signed by several independent parties, often on different machines. It uses the same external-signing flow as a single-signer block prepared with `zenon.prepareUnsigned`, in three steps:
 
-1. **`freezeBlock`** – autofills, proof-of-works, and hashes the block, leaving it unsigned.
-2. **`signBlock`** – has one signer produce a single raw signature over the frozen hash.
-3. **`assembleMultisigAuth`** – attaches the collected signatures once enough have been gathered.
+1. **`zenon.prepareUnsigned(template, AccountBlockPayerIdentity.fromMultisigAddress(address))`** autofills the block, sets Plasma or generates PoW, and hashes it, without signing. The block carries no public key.
+2. **`signBlock`** has one signer sign the block hash and returns the 64-byte signature.
+3. **`attachMultisigAuth`** attaches the collected signatures and returns the block, ready to publish.
 
-The frozen block is a plain `AccountBlockTemplate`, so it round-trips through the SDK's existing `toJson()`/`fromJson()` — the same mechanism used everywhere else in the SDK — which is what makes it possible to hand a pre-signed-but-not-yet-complete block to another signer on a different machine.
+The prepared block round-trips through `toJson()` and `fromJson()`, so it can go to signers on other machines.
 
 > **Note:** This feature depends on a protocol-level spork that ships **dormant**. Sending to the multisig contract before the spork is activated on-chain fails synchronously with a node error — see [Error Handling](#error-handling) below.
 
@@ -92,99 +92,98 @@ if (record) {
 
 ## Signing a Block From the Multisig Account
 
-Every block sent **by** the multisig account itself (e.g. `ChangePolicy`, or sending funds out of the account) needs `threshold`-many signatures instead of one. This is where `freezeBlock` / `signBlock` / `assembleMultisigAuth` come in.
+Every block sent **by** the multisig account itself (e.g. `ChangePolicy`, or sending funds out of the account) needs exactly `threshold` signatures instead of one. `zenon.prepareUnsigned`, `signBlock` and `attachMultisigAuth` produce them.
 
 ### Single Process (All Keys Available)
 
 ```javascript
-import { Zenon, freezeBlock, signBlock, assembleMultisigAuth } from 'znn-typescript-sdk';
+import { AccountBlockPayerIdentity, Zenon, attachMultisigAuth, signBlock } from 'znn-typescript-sdk';
 
 const zenon = Zenon.getInstance();
 await zenon.initialize('wss://node.zenonhub.io:35998');
 
-// 1. Build the contract call template (address is NOT derived from a keypair)
+// 1. Build the contract call template. The multisig account pays for it.
 const template = zenon.embedded.multisig.changePolicy(newThreshold, newSigners, false);
+const payer = AccountBlockPayerIdentity.fromMultisigAddress(multisigAddress);
 
-// 2. Freeze it: autofill height/previousHash, run PoW, compute the hash.
-//    publicKey/signature are left empty — this is what every signer signs over.
-const frozen = await freezeBlock(zenon, template, multisigAddress);
+// 2. Prepare it: autofill height and previousHash, set Plasma or run PoW,
+//    and compute the hash every signer signs. `template` is not modified.
+const prepared = await zenon.prepareUnsigned(template, payer);
 
-// 3. Collect signatures — order doesn't matter, the node trial-matches them
-//    against the active policy's signer set.
-const sig1 = signBlock(frozen, signerKeyPair1);
-const sig2 = signBlock(frozen, signerKeyPair2);
+// 3. Collect exactly `threshold` signatures, in any order. The node matches
+//    each one against a different signer of the active policy.
+const sig1 = signBlock(prepared, signerKeyPair1);
+const sig2 = signBlock(prepared, signerKeyPair2);
 
-// 4. Assemble and publish once >= threshold signatures are collected.
-assembleMultisigAuth(frozen, [sig1, sig2]);
-await zenon.ledger.publishRawTransaction(frozen);
+// 4. Attach them and publish.
+const block = attachMultisigAuth(prepared, [sig1, sig2]);
+await zenon.ledger.publishRawTransaction(block);
 
 zenon.clearConnection();
 ```
 
-The same three-step flow works for **receiving** funds into a multisig account — just start from `AccountBlockTemplate.receive(sendBlockHash)` instead of a contract-call template:
+The same flow **receives** funds into a multisig account. Start from `AccountBlockTemplate.receive(sendBlockHash)` instead of a contract-call template:
 
 ```javascript
 import { AccountBlockTemplate } from 'znn-typescript-sdk';
 
-const receiveTemplate = AccountBlockTemplate.receive(unreceivedSendHash);
-const frozenReceive = await freezeBlock(zenon, receiveTemplate, multisigAddress);
+const preparedReceive = await zenon.prepareUnsigned(AccountBlockTemplate.receive(unreceivedSendHash), payer);
 
-const sig1 = signBlock(frozenReceive, signerKeyPair1);
-const sig2 = signBlock(frozenReceive, signerKeyPair2);
-
-assembleMultisigAuth(frozenReceive, [sig1, sig2]);
-await zenon.ledger.publishRawTransaction(frozenReceive);
+const block = attachMultisigAuth(preparedReceive, [
+  signBlock(preparedReceive, signerKeyPair1),
+  signBlock(preparedReceive, signerKeyPair2),
+]);
+await zenon.ledger.publishRawTransaction(block);
 ```
 
 ### Cross-Machine / Multi-Device Signing
 
-The most realistic deployment has each signer on a separate machine. Because a frozen block is a normal `AccountBlockTemplate`, it serializes through the SDK's existing JSON round-trip — no separate wire format is needed.
+Usually each signer is on a separate machine. The prepared block serializes through the SDK's JSON round-trip, so no separate wire format is needed.
 
-**Machine A — freeze and hand off:**
+**Coordinator: prepare and hand off:**
 
 ```javascript
-const frozen = await freezeBlock(zenon, template, multisigAddress);
+const prepared = await zenon.prepareUnsigned(template, payer);
 
-// Ship this JSON to the next signer (file, QR code, HTTP request, etc.)
-const payload = JSON.stringify(frozen.toJson());
+// Send this JSON to each signer (file, QR code, HTTP request, etc.)
+const payload = JSON.stringify(prepared.block.toJson());
 ```
 
-**Machine B — sign and hand back:**
+**Each signer: check, sign and hand back:**
 
 ```javascript
 import { AccountBlockTemplate, signBlock } from 'znn-typescript-sdk';
 
-const frozen = AccountBlockTemplate.fromJson(JSON.parse(payload));
-const signature = signBlock(frozen, myKeyPair);
+const block = AccountBlockTemplate.fromJson(JSON.parse(payload));
+// Inspect block.toAddress, block.amount and block.data before signing.
+const signature = signBlock(block, myKeyPair);
 
-// Send just the signature back to whoever is assembling the final block
+// Send just the signature back to the coordinator
 const signaturePayload = signature.toString('base64');
 ```
 
-**Coordinator — assemble once enough signatures are back:**
+**Coordinator: attach once `threshold` signatures are back:**
 
 ```javascript
-import { AccountBlockTemplate, assembleMultisigAuth } from 'znn-typescript-sdk';
+import { attachMultisigAuth } from 'znn-typescript-sdk';
 
-const frozen = AccountBlockTemplate.fromJson(JSON.parse(payload));
 const signatures = collectedBase64Signatures.map(s => Buffer.from(s, 'base64'));
 
-assembleMultisigAuth(frozen, signatures);
-await zenon.ledger.publishRawTransaction(frozen);
+const block = attachMultisigAuth(prepared, signatures);
+await zenon.ledger.publishRawTransaction(block);
 ```
 
-Because the hash is computed once during `freezeBlock` and carried through the JSON round-trip unchanged, every signer signs the exact same bytes regardless of which machine they're on.
-
 **Important:**
-- `freezeBlock` does not sign anything — call it once, then distribute the frozen block.
-- `signBlock` will throw if called on a block that hasn't been frozen yet (its hash is still the empty default).
-- `assembleMultisigAuth` doesn't enforce the threshold itself — the node validates signature count and validity against the account's active policy when the block is published.
+- `signBlock` recomputes the hash of a block rebuilt from JSON and throws `HASH_MISMATCH` if its fields do not produce the hash it carries. A signer therefore never signs a hash other than the one of the block it inspected.
+- Pass `attachMultisigAuth` exactly the active policy's `threshold` of signatures. The node rejects any other count with `MultisigThresholdMismatchException`, so for a 2-of-3 account send two signatures, not three.
+- `attachMultisigAuth` checks that each signature is 64 bytes and that none repeats. It cannot check them against the signers, because the SDK does not know the policy. The node checks them when the block is published.
+- `prepareUnsigned`, `signBlock` and `attachMultisigAuth` throw `ZnnAccountBlockException`, whose `code` and `stage` name the failure.
 
 ### Signature Collection Timing
 
-Freezing and signing are separable: a frozen block can be circulated for signing over an extended period — realistically anywhere from hours up to about a week. Authorization is checked live, at momentum-inclusion time, against whichever policy is active then — not against a snapshot pinned at freeze or submit time.
+Preparing and signing are separable: a prepared block can be circulated for signing over an extended period — realistically anywhere from hours up to about a week. Authorization is checked live, at momentum-inclusion time, against whichever policy is active then — not against a snapshot pinned at prepare or submit time.
 
-If collection runs past the mempool's hygiene window, or a policy rotation invalidates the collected signatures before the block is included, the block is silently excluded from momentum production (and blocks any later blocks queued on the same account), with no node notification. A wallet must poll for confirmation (e.g. via `zenon.ledger.getAccountBlockByHash` or the account's height) and re-freeze and re-collect signatures if the block never lands.
+If collection runs past the mempool's hygiene window, or a policy rotation invalidates the collected signatures before the block is included, the block is silently excluded from momentum production (and blocks any later blocks queued on the same account), with no node notification. A wallet must poll for confirmation (e.g. via `zenon.ledger.getAccountBlockByHash` or the account's height) and prepare the block again and re-collect signatures if it never lands.
 
 ---
 
@@ -201,12 +200,12 @@ import {
 } from 'znn-typescript-sdk';
 
 try {
-  await zenon.ledger.publishRawTransaction(frozen);
+  await zenon.ledger.publishRawTransaction(block);
 } catch (error) {
   if (error instanceof MultisigPolicyLockedException) {
     console.error('This account\'s policy is locked and cannot be changed.');
   } else if (error instanceof MultisigThresholdMismatchException) {
-    console.error('Not enough valid signatures were collected.');
+    console.error('The signature count does not match the policy threshold.');
   } else if (error instanceof MultisigSporkNotActivatedException) {
     console.error('Multisig support is not yet active on this network.');
   } else if (error instanceof ZnnEmbeddedContractException) {

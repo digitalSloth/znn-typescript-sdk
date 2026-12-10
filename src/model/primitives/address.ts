@@ -9,10 +9,8 @@ export class Address {
 
     static prefix: string = "z";
     static userByte: number = 0;
-    static embeddedByte: number = 1;
     static multisigByte: number = 2;
     static coreSize: number = 20;
-
 
     constructor(
         public hrp: string,
@@ -47,14 +45,6 @@ export class Address {
     public static fromPublicKey(publicKey: Buffer): Address {
         const digest = Crypto.digest(publicKey).subarray(0, 19);
         return new Address(this.prefix, Buffer.concat([Buffer.from([this.userByte]), Buffer.from(digest)]));
-    }
-
-    public static isUserAddress(address: Address): boolean {
-        return address.core[0] === this.userByte;
-    }
-
-    public static isEmbeddedAddress(address: Address): boolean {
-        return address.core[0] === this.embeddedByte;
     }
 
     public static isMultisigAddress(address: Address): boolean {

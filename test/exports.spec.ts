@@ -28,6 +28,8 @@ describe("Package exports", () => {
             "PreparedUnsignedAccountBlock",
             "verifyAccountBlockSignature",
             "attachAccountBlockSignature",
+            "signBlock",
+            "attachMultisigAuth",
             "ZnnAccountBlockException",
             "ZnnSDKException"
         ]) {

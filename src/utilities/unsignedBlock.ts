@@ -57,6 +57,9 @@ function checkTemplate(template: AccountBlockTemplate, payer: AccountBlockPayerI
     if (!isEmptyBytes(template.signature)) {
         throw invalidInput("template is already signed");
     }
+    if (template.multisigAuth !== undefined) {
+        throw invalidInput("template already carries multisig signatures");
+    }
     if (template.address.core.some((byte) => byte !== 0) &&
         addressString(template.address) !== payer.address.toString()) {
         throw invalidInput("template address does not match the payer");

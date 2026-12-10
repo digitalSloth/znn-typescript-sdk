@@ -137,7 +137,9 @@ export class Zenon {
      * Prepare a block for an external signer: autofill it for `payer`, set
      * Plasma or generate PoW exactly as `prepareBlock` does, and hash it,
      * without signing. Sign the returned `hash` with the payer's key, then
-     * call `attachAccountBlockSignature` and publish the result.
+     * call `attachAccountBlockSignature` and publish the result. For a
+     * multisig payer, collect signatures with `signBlock` and attach them
+     * with `attachMultisigAuth`.
      *
      * Unlike `prepareBlock`, `transaction` is not modified; the prepared
      * block is available as a copy from the returned handle's `block`, and

@@ -151,6 +151,8 @@ export {
     AccountBlockPayerIdentity,
     PreparedUnsignedAccountBlock,
     attachAccountBlockSignature,
+    attachMultisigAuth,
+    signBlock,
     verifyAccountBlockSignature,
 } from "./utilities/accountBlockSigning.js";
 
@@ -161,12 +163,6 @@ export type {
     ZnnAccountBlockExceptionCode,
     ZnnAccountBlockExceptionStage,
 } from "./utilities/errors.js";
-
-export {
-    freezeBlock,
-    signBlock,
-    assembleMultisigAuth,
-} from "./utilities/block.js"
 
 //
 // Client / error exports
