@@ -5,6 +5,7 @@ import {
     AccountInfo,
     Momentum
 } from "../../src/model/nom/index.js";
+import { Zenon, DEFAULT_CHAIN_ID } from "../../src/zenon.js";
 
 const ADDRESS = "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f";
 const OTHER_ADDRESS = "z1qxemdeddedxplasmaxxxxxxxxxxxxxxxxsctrp";
@@ -113,6 +114,16 @@ describe("Nom wire models", () => {
             expect(template.signature.equals(Buffer.alloc(64, 2))).to.equal(true);
             expect(template.toJson().publicKey).to.equal(PUBLIC_KEY_B64);
             expect(template.toJson().signature).to.equal(SIGNATURE_B64);
+        });
+
+        it("should default chainIdentifier to the chain ID set on Zenon", () => {
+            try {
+                Zenon.setChainID(3);
+                expect(new AccountBlockTemplate({ blockType: 2 }).chainIdentifier).to.equal(3);
+                expect(new AccountBlockTemplate({ blockType: 2, chainIdentifier: 7 }).chainIdentifier).to.equal(7);
+            } finally {
+                Zenon.setChainID(DEFAULT_CHAIN_ID);
+            }
         });
     });
 

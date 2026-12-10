@@ -6,35 +6,42 @@ import { prepareBlock, send } from "./utilities/block.js";
 import { prepareUnsigned } from "./utilities/unsignedBlock.js";
 import type { AccountBlockPayerIdentity, PreparedUnsignedAccountBlock } from "./utilities/accountBlockSigning.js";
 import { PowWorker, isPowWorkerSupported, type PowWorkerOptions } from "./pow/powWorker.js";
+import {
+    DEFAULT_CHAIN_ID, DEFAULT_NET_ID, DEFAULT_POW_BASE_PATH,
+    getChainIdentifier, setChainIdentifier,
+    getPowBasePath, setPowBasePath,
+    getPowProvider, setPowProvider,
+    type PowProvider
+} from "./config.js";
 
-/**
- * A pluggable Proof-of-Work provider.
- *
- * Receives the PoW data as a 64-character hex string and the required
- * difficulty, and resolves to the 8-byte nonce as a hex string. Register one
- * via {@link Zenon.setPowProvider} to run PoW off the main thread (e.g. in a
- * Web Worker), keeping the WebSocket heartbeat and reconnect timers alive
- * during generation.
- */
-export type PowProvider = (hashHex: string, difficulty: number) => Promise<string>;
-
-// Network
-export const ZNN_SDK_VERSION: string = "0.0.8";
-export const DEFAULT_NET_ID: number = 1;
-export const DEFAULT_CHAIN_ID: number = 1;
-export const DEFAULT_POW_BASE_PATH: string = "/";
-
-// RPC
-export const RPC_MAX_PAGE_SIZE: number = 1024;
-export const MEMORY_POOL_PAGE_SIZE: number = 50;
+export {
+    ZNN_SDK_VERSION, DEFAULT_NET_ID, DEFAULT_CHAIN_ID, DEFAULT_POW_BASE_PATH,
+    RPC_MAX_PAGE_SIZE, MEMORY_POOL_PAGE_SIZE
+} from "./config.js";
+export type { PowProvider } from "./config.js";
 
 export class Zenon {
     static _singleton: Zenon;
     defaultServerUrl: string = "ws://127.0.0.1:35998";
-    static chainID: number = DEFAULT_CHAIN_ID;
+    static get chainID(): number {
+        return getChainIdentifier();
+    }
+    static set chainID(chainId: number) {
+        setChainIdentifier(chainId);
+    }
     static networkID: number = DEFAULT_NET_ID;
-    static powBasePath: string = DEFAULT_POW_BASE_PATH;
-    static powProvider?: PowProvider;
+    static get powBasePath(): string {
+        return getPowBasePath();
+    }
+    static set powBasePath(basePath: string) {
+        setPowBasePath(basePath);
+    }
+    static get powProvider(): PowProvider | undefined {
+        return getPowProvider();
+    }
+    static set powProvider(provider: PowProvider | undefined) {
+        setPowProvider(provider);
+    }
     static powWorker?: PowWorker;
 
     client?: Client;

@@ -10,6 +10,7 @@ import {
     normalizeAccountBlockAmount
 } from "../../src/utilities/accountBlockHash.js";
 import { ZnnAccountBlockException } from "../../src/utilities/errors.js";
+import { reachable } from "../importGraph.js";
 import { AccountBlock, AccountBlockTemplate, AccountBlockTemplateOptions } from "../../src/model/nom/accountBlock.js";
 import { Address, Hash, HashHeight, TokenStandard, ZNN_ZTS } from "../../src/model/primitives/index.js";
 
@@ -220,25 +221,9 @@ describe("Account block hash", () => {
     describe("dependency footprint", () => {
         const srcRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../src");
 
-        // Follows value imports and re-exports, skipping `import type`.
-        const reachable = (entry: string): Set<string> => {
-            const seen = new Set<string>();
-            const visit = (file: string) => {
-                if (seen.has(file)) return;
-                seen.add(file);
-                const source = readFileSync(file, "utf8");
-                const pattern = /^(?:import|export)\s+(?!type\b)[^;]*?from\s+"(\.[^"]+)"/gms;
-                for (const match of source.matchAll(pattern)) {
-                    visit(resolve(dirname(file), match[1].replace(/\.js$/, ".ts")));
-                }
-            };
-            visit(entry);
-            return seen;
-        };
-
-        it("detects the zenon.ts dependency of block.ts", () => {
+        it("detects the PoW dependency of block.ts", () => {
             const files = [...reachable(resolve(srcRoot, "utilities/block.ts"))];
-            expect(files).to.include(resolve(srcRoot, "zenon.ts"));
+            expect(files).to.include(resolve(srcRoot, "pow/pow.ts"));
         });
 
         it("has no value dependency on zenon.ts or the PoW module", () => {

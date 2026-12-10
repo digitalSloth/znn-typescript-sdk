@@ -4,7 +4,8 @@ import { AccountBlockTemplate, BlockTypeEnum } from "../model/nom/accountBlock.j
 import { type Address, EMPTY_HASH, Hash, HashHeight } from "../model/primitives/index.js";
 import { generate as generatePoW } from "../pow/pow.js";
 import { KeyPair } from "../wallet/keyPair.js";
-import { Zenon } from "../zenon.js";
+import { getPowProvider } from "../config.js";
+import type { Zenon } from "../zenon.js";
 import { getTxHash, normalizeAccountBlockAmount } from "./accountBlockHash.js";
 import { Logger } from "./logger.js";
 import { ZnnBlockUtilitiesException } from "./errors.js";
@@ -127,7 +128,7 @@ export async function setDifficulty(
         // Generate the PoW nonce. If the consumer has registered a custom PoW
         // provider (e.g. one backed by a Web Worker), use it so the work can run
         // off the main thread; otherwise fall back to the built-in WASM module.
-        const provider = Zenon.getPowProvider();
+        const provider = getPowProvider();
         const nonce = provider
             ? await provider(powData.toString(), transaction.difficulty)
             : await generatePoW(powData.toString(), transaction.difficulty);
