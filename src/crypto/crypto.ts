@@ -1,9 +1,10 @@
 import { Buffer } from "buffer";
 import * as ed from "@noble/ed25519";
-import { hmac } from "@noble/hashes/hmac";
-import { sha512 } from "@noble/hashes/sha2";
-import { sha3_256 } from "@noble/hashes/sha3";
-import { hexToBytes, randomBytes, utf8ToBytes } from "@noble/hashes/utils";
+import { schnorr, secp256k1 } from "@noble/curves/secp256k1.js";
+import { hmac } from "@noble/hashes/hmac.js";
+import { sha512 } from "@noble/hashes/sha2.js";
+import { sha3_256 } from "@noble/hashes/sha3.js";
+import { hexToBytes, randomBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import {BytesLike, arrayify} from "../utilities/bytes.js";
 
 const DERIVATION_PATH_REGEX = /^m(\/\d+')+$/;
@@ -15,7 +16,7 @@ function ensureSha512Sync(): void {
     if (sha512SyncInitialized) {
         return;
     }
-    ed.etc.sha512Sync = (...m) => sha512(ed.etc.concatBytes(...m));
+    ed.hashes.sha512 = sha512;
     sha512SyncInitialized = true;
 }
 
@@ -75,7 +76,7 @@ export class Crypto {
 
     public static sign(message: Buffer, privateKey: Buffer): Buffer {
         ensureSha512Sync();
-        const signature = ed.sign(message, privateKey.toString("hex"))
+        const signature = ed.sign(message, privateKey)
         return Buffer.from(signature)
     }
 
@@ -97,7 +98,7 @@ export class Crypto {
 
         const encodedR = signature.subarray(0, 32);
         const s = bytesToNumberLE(signature.subarray(32, 64));
-        if (s >= ed.CURVE.n) {
+        if (s >= ed.Point.CURVE().n) {
             return false;
         }
 
@@ -107,7 +108,7 @@ export class Crypto {
             // k = SHA-512(R || A || M) over the bytes as given, reduced mod L.
             const k = ed.etc.mod(
                 bytesToNumberLE(sha512(ed.etc.concatBytes(encodedR, publicKey, message))),
-                ed.CURVE.n
+                ed.Point.CURVE().n
             );
             // R' = [S]B - [k]A
             const recomputedR = ed.Point.BASE.multiply(s, false).add(A.negate().multiply(k, false));
@@ -115,6 +116,22 @@ export class Crypto {
         } catch {
             return false;
         }
+    }
+
+    // 32-byte BIP-340 x-only public key of a secp256k1 secret key.
+    public static schnorrPublicKey(secretKey: Uint8Array): Buffer {
+        return Buffer.from(schnorr.getPublicKey(secretKey));
+    }
+
+    // 64-byte BIP-340 signature. auxRand defaults to 32 random bytes;
+    // pass a fixed value only to reproduce a known signature.
+    public static schnorrSign(message: Uint8Array, secretKey: Uint8Array, auxRand?: Uint8Array): Buffer {
+        return Buffer.from(schnorr.sign(message, secretKey, auxRand));
+    }
+
+    // 33-byte compressed secp256k1 point (0x02/0x03 prefix) of a scalar.
+    public static secp256k1CompressedPoint(scalar: Uint8Array): Buffer {
+        return Buffer.from(secp256k1.getPublicKey(scalar, true));
     }
 
     public static digest(data: Buffer): Uint8Array<ArrayBufferLike> {

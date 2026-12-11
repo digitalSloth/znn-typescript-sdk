@@ -102,6 +102,24 @@ All APIs are available on the `zenon` object.
 - `zenon.embedded.htlc.denyProxyUnlock()` - Deny proxy unlock
 - `zenon.embedded.htlc.allowProxyUnlock()` - Allow proxy unlock
 
+### PTLC
+- `zenon.embedded.ptlc.getById(id)` - Get PTLC details by id
+- `zenon.embedded.ptlc.getReclaimLockById(id)` - Get the reclaim lock of a PTLC by id
+- `zenon.embedded.ptlc.create(token, amount, expirationTime, pointType, pointLock, destination)` - Create a PTLC; pass `EMPTY_ADDRESS` as destination to let any payable address unlock; the point lock is `keyPair.getPublicKey()` for `PTLC_POINT_TYPE_ED25519`, `bip340PointLock(secretKey)` for `PTLC_POINT_TYPE_BIP340` and `secp256k1PointLock(scalar)` for `PTLC_POINT_TYPE_SECP256K1_POINT`, which requires a non-zero destination
+- `zenon.embedded.ptlc.createWithReclaimLock(token, amount, expirationTime, pointType, pointLock, destination, reclaimPointType, reclaimPointLock)` - Create a PTLC with a reclaim lock; `reclaim` is refused for it, and only the creator can reclaim, with `reclaimWithSignature`, once the entry has expired, so hold a valid reclaim signature before relying on the lock; for `signReclaim` the reclaim point lock must be the signer's public key
+- `zenon.embedded.ptlc.reclaim(id)` - Reclaim an expired PTLC without a reclaim lock; the creator only
+- `zenon.embedded.ptlc.reclaimWithSignature(id, signature)` - Reclaim an expired PTLC with a reclaim lock witness; the creator only
+- `zenon.embedded.ptlc.unlock(id, signature)` - Unlock a PTLC with a witness: a signature, or for `PTLC_POINT_TYPE_SECP256K1_POINT` the 32-byte scalar itself
+- `zenon.embedded.ptlc.proxyUnlock(id, destination, signature)` - Unlock a PTLC for a destination, submitted by anyone; the witness is a signature, or for `PTLC_POINT_TYPE_SECP256K1_POINT` the 32-byte scalar itself
+- `zenon.embedded.ptlc.unlockMessage(chainIdentifier, pointType, id, destination)` - Get the 32 bytes an unlock witness signs
+- `zenon.embedded.ptlc.reclaimMessage(chainIdentifier, reclaimPointType, info)` - Get the 32 bytes a reclaim witness signs
+- `zenon.embedded.ptlc.signUnlock(keyPair, chainIdentifier, id, destination)` - Sign an unlock message with an Ed25519 key
+- `zenon.embedded.ptlc.signReclaim(keyPair, chainIdentifier, info)` - Sign a reclaim message with an Ed25519 key; the message binds the entry terms, not the entry id, so one signature is valid for every entry with identical terms: use a fresh reclaim key for every swap
+- `zenon.embedded.ptlc.bip340PointLock(secretKey)` - Get the 32-byte x-only point lock of a secp256k1 secret key; also valid as a reclaim lock
+- `zenon.embedded.ptlc.secp256k1PointLock(scalar)` - Get the 33-byte compressed point lock of a scalar; the unlock witness is the scalar, revealed on chain, and the contract refuses this type as a reclaim lock
+- `zenon.embedded.ptlc.signUnlockBip340(secretKey, chainIdentifier, id, destination)` - Sign an unlock message with a BIP-340 key
+- `zenon.embedded.ptlc.signReclaimBip340(secretKey, chainIdentifier, info)` - Sign a reclaim message with a BIP-340 key; one signature is valid for every entry with identical terms, so use a fresh reclaim key for every swap
+
 ### Liquidity
 - `zenon.embedded.liquidity.getLiquidityInfo()` - Get liquidity contract info
 - `zenon.embedded.liquidity.getLiquidityStakeEntriesByAddress(address, pageIndex, pageSize)` - Get liquidity stake entries for address
