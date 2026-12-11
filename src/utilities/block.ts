@@ -1,5 +1,6 @@
 import { Buffer } from "buffer";
-import { GetRequiredPowParam } from "../model/embedded/plasma.js";
+import { GetRequiredPowParam, GetRequiredPowResponse } from "../model/embedded/plasma.js";
+import { Momentum } from "../model/nom/momentum.js";
 import { AccountBlockTemplate, BlockTypeEnum } from "../model/nom/accountBlock.js";
 import { type Address, EMPTY_HASH, Hash, HashHeight } from "../model/primitives/index.js";
 import { generate as generatePoW } from "../pow/pow.js";
@@ -8,11 +9,14 @@ import { getPowProvider } from "../config.js";
 import type { Zenon } from "../zenon.js";
 import { getTxHash, normalizeAccountBlockAmount } from "./accountBlockHash.js";
 import { Logger } from "./logger.js";
-import { ZnnBlockUtilitiesException } from "./errors.js";
+import { ZnnBlockUtilitiesException, ZnnPlasmaException } from "./errors.js";
 
 const logger = Logger.globalLogger();
 
 export { getTxHash };
+
+// Dynamic Plasma prices are fixed-point numbers scaled by this factor (1000 = 1.0x).
+const PRICE_SCALE_FACTOR = 1000n;
 
 export function isSendBlock(blockType?: number): boolean {
     return [BlockTypeEnum.UserSend, BlockTypeEnum.ContractSend].includes(blockType!);
@@ -38,7 +42,7 @@ function getPoWData(transaction: AccountBlockTemplate): Hash {
 async function autofillTxParameters(
     zenonInstance: Zenon,
     accountBlockTemplate: AccountBlockTemplate
-): Promise<AccountBlockTemplate> {
+): Promise<Momentum> {
     const frontierAccountBlock = await zenonInstance.ledger.getFrontierAccountBlock(accountBlockTemplate.address);
     const frontierMomentum = await zenonInstance.ledger.getFrontierMomentum();
     let height = 1;
@@ -53,7 +57,7 @@ async function autofillTxParameters(
     accountBlockTemplate.previousHash = previousHash;
     accountBlockTemplate.momentumAcknowledged = new HashHeight(frontierMomentum.hash, frontierMomentum.height);
 
-    return accountBlockTemplate;
+    return frontierMomentum;
 }
 
 /**
@@ -65,11 +69,11 @@ export async function checkAndSetFields(
     transaction: AccountBlockTemplate,
     address: Address,
     publicKey: Buffer
-): Promise<AccountBlockTemplate> {
+): Promise<Momentum> {
     transaction.address = address;
     transaction.publicKey = publicKey;
 
-    await autofillTxParameters(zenonInstance, transaction);
+    const frontierMomentum = await autofillTxParameters(zenonInstance, transaction);
 
     if (isReceiveBlock(transaction.blockType)) {
         // Compare by value: a zero hash from Hash.parse is a different object.
@@ -98,7 +102,47 @@ export async function checkAndSetFields(
         throw new ZnnBlockUtilitiesException("Nonce is required when difficulty is set");
     }
 
-    return transaction;
+    return frontierMomentum;
+}
+
+/**
+ * The fused plasma a block must carry when no PoW is needed.
+ *
+ * Under Dynamic Plasma the node requires `ceil(basePlasma * nextFusionPrice / 1000)`
+ * (see go-zenon `GetRequiredPoWForAccountBlock`), which exceeds `basePlasma` once the
+ * fusion price rises above 1000. Throws rather than signing an under-funded block
+ * when the price or the quote is malformed or inconsistent.
+ */
+function getRequiredFusedPlasma(
+    response: GetRequiredPowResponse,
+    frontierMomentum: Momentum
+): number {
+    const { nextFusionPrice } = frontierMomentum;
+
+    // The protocol minimum is 1.0x; a lower or missing price means the node isn't running Dynamic Plasma.
+    if (nextFusionPrice === undefined || !Number.isSafeInteger(nextFusionPrice) || nextFusionPrice < PRICE_SCALE_FACTOR) {
+        throw new ZnnPlasmaException(
+            `Invalid nextFusionPrice on frontier momentum: ${nextFusionPrice}`
+        );
+    }
+
+    const required =
+        (BigInt(response.basePlasma) * BigInt(nextFusionPrice) + PRICE_SCALE_FACTOR - 1n) / PRICE_SCALE_FACTOR;
+
+    if (required > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new ZnnPlasmaException(`Required fused plasma is out of range: ${required}`);
+    }
+
+    // A zero-difficulty quote means the account already holds enough plasma; if it
+    // doesn't cover the price-scaled amount the quote and momentum price disagree.
+    if (BigInt(response.availablePlasma) < required) {
+        throw new ZnnPlasmaException(
+            `Available plasma (${response.availablePlasma}) is below the required fused plasma ` +
+            `(${required}) at fusion price ${nextFusionPrice}, but the node quoted no PoW`
+        );
+    }
+
+    return Number(required);
 }
 
 /**
@@ -108,6 +152,7 @@ export async function checkAndSetFields(
 export async function setDifficulty(
     zenonInstance: Zenon,
     transaction: AccountBlockTemplate,
+    frontierMomentum: Momentum
 ): Promise<AccountBlockTemplate> {
     const powParam = new GetRequiredPowParam(
         transaction.address,
@@ -144,7 +189,7 @@ export async function setDifficulty(
 
         logger.info(`PoW generated: nonce=${transaction.nonce}`);
     } else {
-        transaction.fusedPlasma = response.basePlasma;
+        transaction.fusedPlasma = getRequiredFusedPlasma(response, frontierMomentum);
         transaction.difficulty = 0;
         transaction.nonce = "0000000000000000";
     }
@@ -182,13 +227,13 @@ export async function prepareBlock(
     // Otherwise the hash would cover a different value than the JSON amount
     // the node parses, and the node would refuse the signed block.
     transaction.amount = normalizeAccountBlockAmount(transaction.amount, "input");
-    transaction = await checkAndSetFields(
+    const frontierMomentum = await checkAndSetFields(
         zenonInstance,
         transaction,
         currentKeyPair.getAddress(),
         currentKeyPair.getPublicKey()
     );
-    transaction = await setDifficulty(zenonInstance, transaction);
+    transaction = await setDifficulty(zenonInstance, transaction, frontierMomentum);
     transaction = setHashAndSignature(transaction, currentKeyPair);
     return transaction;
 }

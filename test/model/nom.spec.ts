@@ -27,6 +27,8 @@ const makeMomentumJson = (overrides: Record<string, any> = {}) => ({
     publicKey: PUBLIC_KEY_B64,
     signature: SIGNATURE_B64,
     producer: OTHER_ADDRESS,
+    nextFusionPrice: 1000,
+    nextWorkPrice: 1000,
     ...overrides
 });
 
