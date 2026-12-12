@@ -14,13 +14,14 @@ export interface HttpClientOptions {
 // open-rpc's own error code for a failed fetch or a response that is not
 // JSON. It marks a failure on this side, never a JSON-RPC error the node sent.
 const OPEN_RPC_UNKNOWN = 7979;
-const TIMEOUT_CODE = 7777; // open-rpc's code for a timeout, kept for callers
 
 // Rejection reason of the request timer.
 const REQUEST_TIMED_OUT = Symbol("request timed out");
 
-// fetch fails with these before a connection exists, so the node cannot
-// have seen the request.
+// Node.js's fetch fails with these before a connection exists, so the node
+// cannot have seen the request. A browser's fetch rejects with a bare
+// TypeError that does not say why, so there every failed fetch counts as
+// outcomeUnknown.
 const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
 
 export class HttpClient implements ClientInterface {
@@ -58,9 +59,10 @@ export class HttpClient implements ClientInterface {
             return await Promise.race([this._client.request({ method, params: parameters }), timedOut]);
         } catch (error: any) {
             if (error === REQUEST_TIMED_OUT || error?.data?.name === "TimeoutError") {
+                // -1, as for a WebSocket timeout.
                 throw new ZnnClientException(
                     `Request timed out after ${timeout / 1000} seconds`,
-                    TIMEOUT_CODE,
+                    -1,
                     method,
                     parameters,
                     undefined,
@@ -72,7 +74,8 @@ export class HttpClient implements ClientInterface {
             const message = error?.message || error?.toString() || "Unknown error occurred";
             const data = error?.data;
             // A failed fetch or a response that is not JSON: the node may have
-            // processed the request, unless the connection was never opened.
+            // processed the request, unless Node.js reports that the
+            // connection was never opened.
             const outcomeUnknown = code === OPEN_RPC_UNKNOWN && !NOT_SENT_CODES.has(data?.cause?.code);
 
             throw new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);

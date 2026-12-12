@@ -105,6 +105,7 @@ describe("HttpClient", () => {
 
                 expect(err).to.be.instanceOf(ZnnClientException);
                 expect(err.message).to.equal("Request timed out after 0.2 seconds");
+                expect(err.code).to.equal(-1); // the same code as a WebSocket timeout
                 expect(err.outcomeUnknown).to.equal(true);
                 expect(err.method).to.equal("ledger.publishRawTransaction");
                 expect(Date.now() - started).to.be.within(190, 1500);

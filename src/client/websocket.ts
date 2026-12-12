@@ -28,7 +28,6 @@ export interface WsClientOptions {
     request_timeout?: number;
 }
 
-export { DEFAULT_REQUEST_TIMEOUT };
 
 type WSSubscriptionCallback = (data: any[]) => void;
 

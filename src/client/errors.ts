@@ -12,7 +12,8 @@ export class ZnnClientException extends ZnnSDKException {
      * not a JSON-RPC reply (HTTP). The node may still have processed such a
      * request, so a rejected `ledger.publishRawTransaction` may have published
      * its block. False when the node replied with an error, or when the
-     * request could not have been sent.
+     * request could not have been sent. Over HTTP, only Node.js reports that
+     * a connection was never opened; in a browser every failed fetch sets it.
      */
     public readonly outcomeUnknown: boolean;
 
