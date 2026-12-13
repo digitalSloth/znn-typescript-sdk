@@ -14,7 +14,7 @@
 export type PowProvider = (hashHex: string, difficulty: number) => Promise<string>;
 
 // Network
-export const ZNN_SDK_VERSION: string = "0.0.8";
+export const ZNN_SDK_VERSION: string = "0.0.10";
 export const DEFAULT_NET_ID: number = 1;
 export const DEFAULT_CHAIN_ID: number = 1;
 export const DEFAULT_POW_BASE_PATH: string = "/";
