@@ -33,7 +33,7 @@ type ZenonOverrides = {
 const makeZenon = (overrides: ZenonOverrides = {}) => ({
     ledger: {
         getFrontierAccountBlock: async () => ({ height: 4, hash: Hash.parse(HASH_A) }),
-        getFrontierMomentum: async () => ({ hash: Hash.parse(HASH_B), height: 10 }),
+        getFrontierMomentum: async () => ({ hash: Hash.parse(HASH_B), height: 10, nextFusionPrice: 1000 }),
         getAccountBlockByHash: async () => null,
         publishRawTransaction: async (tx: AccountBlockTemplate) => tx,
         ...(overrides.ledger ?? {})
@@ -43,7 +43,7 @@ const makeZenon = (overrides: ZenonOverrides = {}) => ({
             getRequiredPoWForAccountBlock: async () => ({
                 requiredDifficulty: 0,
                 basePlasma: 7,
-                availablePlasma: 3
+                availablePlasma: 7
             }),
             ...(overrides.embedded?.plasma ?? {})
         }
@@ -312,6 +312,20 @@ describe("prepareUnsigned", () => {
             Zenon.setPowProvider(async () => "0102030405060708");
             const zenon = makeZenon({
                 embedded: { plasma: { getRequiredPoWForAccountBlock: async () => ({ requiredDifficulty: 1000 }) } }
+            });
+            await expectRejection(prepareUnsigned(zenon, sendTemplate(), payer()), "INVALID_PLASMA", "plasma");
+        });
+
+        it("reports a frontier momentum without a fusion price as INVALID_PLASMA", async () => {
+            const zenon = makeZenon({
+                ledger: { getFrontierMomentum: async () => ({ hash: Hash.parse(HASH_B), height: 10 }) }
+            });
+            await expectRejection(prepareUnsigned(zenon, sendTemplate(), payer()), "INVALID_PLASMA", "plasma");
+        });
+
+        it("reports available Plasma below the price-scaled amount as INVALID_PLASMA", async () => {
+            const zenon = makeZenon({
+                ledger: { getFrontierMomentum: async () => ({ hash: Hash.parse(HASH_B), height: 10, nextFusionPrice: 2000 }) }
             });
             await expectRejection(prepareUnsigned(zenon, sendTemplate(), payer()), "INVALID_PLASMA", "plasma");
         });

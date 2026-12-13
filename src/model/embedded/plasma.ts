@@ -96,7 +96,10 @@ export class GetRequiredPowResponse extends Model {
     constructor(
         public availablePlasma: number,
         public basePlasma: number,
-        public requiredDifficulty: number
+        public requiredDifficulty: number,
+        // The fused-only plasma target the node priced this quote at.
+        // Absent on nodes that predate the field.
+        public requiredFusedPlasma?: number
     ) {
         super()
     }
@@ -105,7 +108,31 @@ export class GetRequiredPowResponse extends Model {
         return new GetRequiredPowResponse(
             json.availablePlasma,
             json.basePlasma,
-            json.requiredDifficulty
+            json.requiredDifficulty,
+            json.requiredFusedPlasma
         );
     }
 }
+
+export class PlasmaVariables extends Model {
+    constructor(
+        public maxBasePlasmaInMomentum: number,
+        public fusedPlasmaTarget: number,
+        public powPlasmaTarget: number,
+        public maxPriceChangePercent: number,
+        public priceChangeDenominator: number
+    ) {
+        super()
+    }
+
+    static fromJson(json: {[key: string]: any}): PlasmaVariables {
+        return new PlasmaVariables(
+            json.MaxBasePlasmaInMomentum,
+            json.FusedPlasmaTarget,
+            json.PowPlasmaTarget,
+            json.MaxPriceChangePercent,
+            json.PriceChangeDenominator
+        );
+    }
+}
+
