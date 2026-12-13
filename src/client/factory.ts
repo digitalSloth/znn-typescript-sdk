@@ -1,9 +1,9 @@
 import type { Client } from "./interfaces.js";
-import { HttpClient } from "./http.js";
+import { HttpClient, type HttpClientOptions } from "./http.js";
 import { WsClient } from "./websocket.js";
 
-const newHTTPClient = (url: string): Client => {
-    return new HttpClient(url);
+const newHTTPClient = (url: string, options?: HttpClientOptions): Client => {
+    return new HttpClient(url, options);
 };
 
 const newWSClient = (url: string): WsClient => {
@@ -11,7 +11,11 @@ const newWSClient = (url: string): WsClient => {
     return new WsClient(url);
 };
 
-export const newClient = (url: string): Client => {
+/**
+ * Creates a client for `url`. `options` apply to HTTP clients; a WebSocket
+ * client takes its options in `initialize`.
+ */
+export const newClient = (url: string, options?: HttpClientOptions): Client => {
     const scheme = url.split(":")[0];
     switch (scheme) {
         case "ws":
@@ -19,7 +23,7 @@ export const newClient = (url: string): Client => {
             return newWSClient(url);
         case "http":
         case "https":
-            return newHTTPClient(url);
+            return newHTTPClient(url, options);
         default:
             throw new Error("Unknown URL scheme: " + scheme);
     }

@@ -324,6 +324,7 @@ describe("WsClient", () => {
 
             expect(err).to.be.instanceOf(ZnnClientException);
             expect(err.message).to.equal("Request timed out after 0.2 seconds");
+            expect((err as ZnnClientException).code).to.equal(-1); // the same code as an HTTP timeout
             expect((err as ZnnClientException).outcomeUnknown).to.equal(true);
             expect(Date.now() - started).to.be.at.least(190);
             expect(client.status()).to.equal(WebsocketStatus.Running);
