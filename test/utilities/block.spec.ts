@@ -818,6 +818,49 @@ describe("Block Utilities", () => {
                     expect((error as Error).message).to.contain("Invalid nextFusionPrice");
                 });
             }
+
+            describe("with the quote's requiredFusedPlasma", () => {
+                it("should use the quote's amount when the price rose after the momentum was read", async () => {
+                    const result = await prepare(
+                        { requiredDifficulty: 0, basePlasma: 21000, availablePlasma: 25200, requiredFusedPlasma: 25200 },
+                        { nextFusionPrice: 1000 }
+                    );
+
+                    expect(result.fusedPlasma).to.equal(25200);
+                });
+
+                it("should use the quote's amount when the frontier momentum carries no price", async () => {
+                    const result = await prepare(
+                        { requiredDifficulty: 0, basePlasma: 21000, availablePlasma: 21000, requiredFusedPlasma: 21000 },
+                        {}
+                    );
+
+                    expect(result.fusedPlasma).to.equal(21000);
+                });
+
+                const badQuotes: [string, number][] = [
+                    ["below basePlasma", 20999],
+                    ["above availablePlasma", 25201],
+                    ["not an integer", 21000.5],
+                    ["NaN", Number.NaN]
+                ];
+                for (const [label, requiredFusedPlasma] of badQuotes) {
+                    it(`should fail closed when requiredFusedPlasma is ${label}`, async () => {
+                        let error: unknown;
+                        try {
+                            await prepare(
+                                { requiredDifficulty: 0, basePlasma: 21000, availablePlasma: 25200, requiredFusedPlasma },
+                                { nextFusionPrice: 1000 }
+                            );
+                        } catch (e) {
+                            error = e;
+                        }
+
+                        expect(error).to.be.instanceOf(Error);
+                        expect((error as Error).message).to.contain("Invalid requiredFusedPlasma");
+                    });
+                }
+            });
         });
     });
 });

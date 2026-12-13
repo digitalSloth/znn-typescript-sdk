@@ -134,6 +134,19 @@ describe("PlasmaApi", () => {
 
             expect(result).to.be.instanceOf(GetRequiredPowResponse);
             expect(result.requiredDifficulty).to.equal(3);
+            expect(result.requiredFusedPlasma).to.be.undefined;
+        });
+
+        it("should parse requiredFusedPlasma when the node returns it", async () => {
+            mockClient.setMockResponse("embedded.plasma.getRequiredPoWForAccountBlock", {
+                availablePlasma: 25200, basePlasma: 21000, requiredDifficulty: 0, requiredFusedPlasma: 25200
+            });
+
+            const result = await plasmaApi.getRequiredPoWForAccountBlock(new GetRequiredPowParam(
+                Address.parse(ADDRESS), 2, Address.parse(OTHER_ADDRESS), Buffer.from([])
+            ));
+
+            expect(result.requiredFusedPlasma).to.equal(25200);
         });
     });
 

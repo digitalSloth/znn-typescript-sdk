@@ -110,13 +110,32 @@ export async function checkAndSetFields(
  *
  * Under Dynamic Plasma the node requires `ceil(basePlasma * nextFusionPrice / 1000)`
  * (see go-zenon `GetRequiredPoWForAccountBlock`), which exceeds `basePlasma` once the
- * fusion price rises above 1000. Throws rather than signing an under-funded block
- * when the price or the quote is malformed or inconsistent.
+ * fusion price rises above 1000. The quote's own `requiredFusedPlasma` is used when
+ * the node returns it, since the node priced it at the frontier it quoted against.
+ * Older nodes omit it, so the amount is computed from the frontier momentum's price.
+ * Throws rather than signing an under-funded block when the price or the quote is
+ * malformed or inconsistent.
  */
 function getRequiredFusedPlasma(
     response: GetRequiredPowResponse,
     frontierMomentum: Momentum
 ): number {
+    const { requiredFusedPlasma } = response;
+
+    if (requiredFusedPlasma !== undefined) {
+        // Written as a negation so a NaN or missing bound also fails.
+        const consistent = Number.isSafeInteger(requiredFusedPlasma)
+            && requiredFusedPlasma >= response.basePlasma
+            && requiredFusedPlasma <= response.availablePlasma;
+        if (!consistent) {
+            throw new ZnnPlasmaException(
+                `Invalid requiredFusedPlasma in a zero-difficulty quote: ${requiredFusedPlasma} ` +
+                `(basePlasma ${response.basePlasma}, availablePlasma ${response.availablePlasma})`
+            );
+        }
+        return requiredFusedPlasma;
+    }
+
     const { nextFusionPrice } = frontierMomentum;
 
     // The protocol minimum is 1.0x; a lower or missing price means the node isn't running Dynamic Plasma.
