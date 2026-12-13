@@ -29,7 +29,9 @@ const FRONTIER_MOMENTUM = {
     changesHash: "d".repeat(64),
     publicKey: "",
     signature: "",
-    producer: "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f"
+    producer: "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f",
+    nextFusionPrice: 1000,
+    nextWorkPrice: 1000
 };
 
 export const BASE_PLASMA = 21000;
@@ -45,7 +47,8 @@ export function attachMockNode(server: Server): WebSocketServer {
             "ledger.getFrontierAccountBlock": () => null,
             "ledger.getFrontierMomentum": () => FRONTIER_MOMENTUM,
             "embedded.plasma.getRequiredPoWForAccountBlock": () => ({
-                availablePlasma: 0,
+                // A node quotes no PoW only when the account's plasma covers the block.
+                availablePlasma: difficulty === 0 ? BASE_PLASMA : 0,
                 basePlasma: BASE_PLASMA,
                 requiredDifficulty: difficulty
             }),
