@@ -1,7 +1,17 @@
 import { Buffer } from "buffer";
 import { Model } from "../base.js";
 import { Address, Hash } from "../primitives/index.js";
+import { boundedBase64 } from "../../utilities/bytes.js";
 import { AccountHeader } from "./accountHeader.js";
+
+// A pillar leaves a momentum's data empty. The bound is go-zenon
+// constants.MaxDataLength, the cap on account-block data.
+const MAX_DATA_BYTES = 16_384;
+
+const momentumData = (value: unknown): Buffer =>
+    value === null || value === ""
+        ? Buffer.from([])
+        : boundedBase64(value, MAX_DATA_BYTES, "data");
 
 export class Momentum extends Model {
     constructor(
@@ -30,9 +40,7 @@ export class Momentum extends Model {
             Hash.parse(json.previousHash),
             json.height,
             json.timestamp,
-            json.data === null || json.data === "" || json.data === undefined
-                ? Buffer.from([])
-                : Buffer.from(json.data, "base64"),
+            momentumData(json.data),
             json.content?.map((header: {[key: string]: any}) => AccountHeader.fromJson(header)),
             Hash.parse(json.changesHash),
             json.publicKey || "",

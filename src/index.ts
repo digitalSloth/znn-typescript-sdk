@@ -70,6 +70,8 @@ export {
     StateProof,
     DetailedMomentum, DetailedMomentumList,
     Momentum, MomentumList,
+    MomentumHeader, MomentumHeaderList,
+    ProducerSchedule,
     Token, TokenList
 } from "./model/nom/index.js"
 

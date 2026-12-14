@@ -314,3 +314,22 @@ export function numberToBytes(num: number, numBytes: number): Buffer {
     }
     return Buffer.from(byteArray.reverse());
 }
+
+/**
+ * Decodes a base64 field of an untrusted reply. Only a string of at
+ * most the base64 length of maxBytes reaches Buffer.from, and the
+ * decoded bytes are at most maxBytes long.
+ */
+export function boundedBase64(value: unknown, maxBytes: number, field: string): Buffer {
+    if (typeof value !== "string") {
+        throw new TypeError(`${field} must be a base64 string`);
+    }
+    if (value.length > 4 * Math.ceil(maxBytes / 3)) {
+        throw new RangeError(`${field} is longer than ${maxBytes} bytes`);
+    }
+    const decoded = Buffer.from(value, "base64");
+    if (decoded.length > maxBytes) {
+        throw new RangeError(`${field} is longer than ${maxBytes} bytes`);
+    }
+    return decoded;
+}

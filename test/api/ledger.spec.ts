@@ -10,6 +10,7 @@ import {
     DetailedMomentumList,
     Momentum,
     MomentumList,
+    ProducerSchedule,
     StateProof
 } from "../../src/model/nom/index.js";
 import { Address, Hash } from "../../src/model/primitives/index.js";
@@ -346,6 +347,87 @@ describe("LedgerApi", () => {
         });
     });
 
+    describe("Momentum.fromJson data bound", () => {
+        const base = {
+            version: 3, chainIdentifier: 1, hash: HASH_A, previousHash: HASH_B, height: 1, timestamp: 1,
+            content: [], changesHash: HASH_C, publicKey: "", signature: "", producer: ADDRESS,
+        };
+
+        it("refuses a non-string data before allocating", () => {
+            for (const data of [{ length: 1e9 }, 5, [1], undefined]) {
+                expect(() => Momentum.fromJson({ ...base, data }), JSON.stringify(data)).to.throw(TypeError);
+            }
+        });
+
+        it("refuses data past 16384 bytes and accepts exactly 16384", () => {
+            expect(() => Momentum.fromJson({ ...base, data: Buffer.alloc(16_385).toString("base64") })).to.throw(RangeError);
+            expect(Momentum.fromJson({ ...base, data: Buffer.alloc(16_384).toString("base64") }).data).to.have.length(16_384);
+            expect(Momentum.fromJson({ ...base, data: "" }).data).to.have.length(0);
+        });
+    });
+
+    describe("getMomentumHeaders", () => {
+        const header = {
+            version: 3, chainIdentifier: 1, hash: HASH_A, previousHash: HASH_B, height: 5, timestamp: 50,
+            dataHash: HASH_C, contentHash: HASH_D, changesHash: HASH_A, nextFusionPrice: 1, nextWorkPrice: 2,
+            stateRoot: HASH_B, nextScheduleHash: HASH_C, publicKey: "AA==", signature: "AA==",
+        };
+
+        it("should send height and count and parse the list", async () => {
+            mockClient.setMockResponse("ledger.getMomentumHeaders", { count: 9, list: [header] });
+
+            const result = await ledgerApi.getMomentumHeaders(5, 1);
+
+            expect(mockClient.getLastCall()!.method).to.equal("ledger.getMomentumHeaders");
+            expect(mockClient.getLastCall()!.parameters).to.deep.equal([5, 1]);
+            expect(result.count).to.equal(9);
+            expect(result.list[0].stateRoot.toString()).to.equal(HASH_B);
+        });
+
+        it("should refuse a count above the page size and a zero height", async () => {
+            for (const call of [() => ledgerApi.getMomentumHeaders(5, 1025), () => ledgerApi.getMomentumHeaders(0, 1)]) {
+                let error: unknown;
+                try { await call(); } catch (e) { error = e; }
+                expect(error).to.be.instanceOf(Error);
+            }
+            expect(mockClient.getCallHistory()).to.have.length(0);
+        });
+    });
+
+    describe("getProducerSchedule", () => {
+        const producers = [ADDRESS, OTHER_ADDRESS];
+
+        it("should send the hash and parse tick, producers and hash", async () => {
+            mockClient.setMockResponse("ledger.getProducerSchedule", { tick: 7, producers, hash: HASH_C });
+
+            const result = await ledgerApi.getProducerSchedule(Hash.parse(HASH_A));
+
+            expect(mockClient.getLastCall()!.method).to.equal("ledger.getProducerSchedule");
+            expect(mockClient.getLastCall()!.parameters).to.deep.equal([HASH_A]);
+            expect(result!.tick).to.equal(7);
+            expect(result!.producers.map((a) => a.toString())).to.deep.equal(producers);
+            expect(result!.hash.toString()).to.equal(HASH_C);
+        });
+
+        it("should return null for a null answer", async () => {
+            mockClient.setMockResponse("ledger.getProducerSchedule", null);
+            expect(await ledgerApi.getProducerSchedule(Hash.parse(HASH_A))).to.equal(null);
+        });
+
+        it("should refuse malformed schedules with a TypeError", () => {
+            const base = { tick: 1, producers, hash: HASH_C };
+            for (const bad of [
+                { ...base, producers: "z1" },
+                { ...base, producers: new Array(1025).fill(ADDRESS) },
+                { ...base, producers: [5] },
+                { ...base, tick: -1 },
+                { ...base, tick: 2 ** 53 },
+            ]) {
+                expect(() => ProducerSchedule.fromJson(bad)).to.throw(TypeError);
+            }
+        });
+    });
+
     describe("getMomentumBeforeTime", () => {
         it("should fetch momentum before a given time", async () => {
             const mockResponse = makeMomentumJson({ height: 50 });
@@ -501,6 +583,44 @@ describe("LedgerApi", () => {
         });
     });
 
+    describe("StateProof.fromJson bounds", () => {
+        const root = HASH_B;
+        const b64 = (n: number) => Buffer.alloc(n, 1).toString("base64");
+
+        it("refuses a non-string proof or value before allocating", () => {
+            for (const proof of [{ length: 1073741824 }, 5, [1], null]) {
+                expect(() => StateProof.fromJson({ value: null, proof, root }), JSON.stringify(proof))
+                    .to.throw(TypeError);
+            }
+            expect(() => StateProof.fromJson({ value: { length: 1073741824 }, proof: "AA==", root }))
+                .to.throw(TypeError);
+        });
+
+        it("refuses a proof past 8293 bytes", () => {
+            expect(() => StateProof.fromJson({ value: null, proof: "A".repeat(11_061), root })).to.throw(RangeError);
+            // One character past the exact length, which decodes to the
+            // same 8 293 bytes.
+            expect(() => StateProof.fromJson({ value: null, proof: b64(8_293) + "\n", root })).to.throw(RangeError);
+            // 11 060 characters without padding decode to 8 295 bytes.
+            expect(() => StateProof.fromJson({ value: null, proof: "A".repeat(11_060), root })).to.throw(RangeError);
+        });
+
+        it("refuses a value of 87 385 characters", () => {
+            expect(() => StateProof.fromJson({ value: "A".repeat(87_385), proof: "AA==", root })).to.throw(RangeError);
+        });
+
+        it("refuses a proof of 8294 bytes and a value of 65537 bytes", () => {
+            expect(() => StateProof.fromJson({ value: null, proof: b64(8_294), root })).to.throw(RangeError);
+            expect(() => StateProof.fromJson({ value: b64(65_537), proof: "AA==", root })).to.throw(RangeError);
+        });
+
+        it("accepts a proof of exactly 8293 bytes and a value of exactly 65536 bytes", () => {
+            const result = StateProof.fromJson({ value: b64(65_536), proof: b64(8_293), root });
+            expect(result.value!.length).to.equal(65_536);
+            expect(result.proof.length).to.equal(8_293);
+        });
+    });
+
     describe("momentum stateRoot", () => {
         it("should round-trip a momentum that carries a state root", () => {
             const json = { ...makeMomentumListJson().list[0], stateRoot: HASH_C };
@@ -516,6 +636,14 @@ describe("LedgerApi", () => {
 
             expect(momentum.stateRoot).to.equal(null);
             expect(momentum.toJson()).to.not.have.property("stateRoot");
+        });
+
+        it("reads a pre-spork zero stateRoot as the zero hash, not null", () => {
+            const zero = "0".repeat(64);
+            const momentum = Momentum.fromJson({ ...makeMomentumListJson().list[0], stateRoot: zero });
+
+            expect(momentum.stateRoot).to.not.equal(null);
+            expect(momentum.stateRoot!.toString()).to.equal(zero);
         });
     });
 });

@@ -1,0 +1,2808 @@
+{
+  "suite": "SMT-CONFORMANCE-V2",
+  "hash": "SHA3-256 (FIPS-202)",
+  "key_size_bytes": 32,
+  "canonical_profile": {
+    "P-ROUTE": "A path is 32 bytes. Bit i of a path is (path[i / 8] >> (7 - i mod 8)) & 1; bit 0 is the most significant bit of byte 0. Bit 0 routes left, bit 1 right.",
+    "P-LEAF": "leaf = SHA3-256(0x00 || path(32) || value_len(u32 big-endian) || SHA3-256(value)). A zero-length value is a present leaf.",
+    "P-NODE": "node = SHA3-256(0x01 || level(u8) || left(32) || right(32)). level is the first bit on which the paths below the node differ; left holds the paths with that bit clear.",
+    "P-EMPTY": "The root of a tree with no leaf is 32 zero bytes. No node has an empty child.",
+    "P-ROOT": "root(S) = empty for no leaf, the leaf hash for one leaf, else node(D, root(S0), root(S1)) with D the first bit on which the paths in S differ.",
+    "P-PROOF": "kind(u8: 0 empty tree, 1 present, 2 absent with another leaf at the end of the walk) || levels(32-byte bitmap, bit i set iff the walk passes a node of level i) || siblings(32 bytes each, deepest first) || kind 2 only: path(32) || value_len(u32) || value_hash(32). Defined in smt-v2-proof-format.md."
+  },
+  "sentinel_constants": {
+    "EMPTY_value_length_prefix_hex": "ffffffff",
+    "present_empty_value_length_prefix_hex": "00000000",
+    "zero32_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sha3_256_empty_input_hex": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"
+  },
+  "vectors": [
+    {
+      "id": "SMT-001",
+      "purpose": "Empty tree root is the 32-byte zero hash.",
+      "initial_state": {},
+      "operations": [],
+      "resulting_state": {},
+      "expected_leaf_hashes": {},
+      "expected_root": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [],
+      "expected_non_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 0,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "000000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "note": "No leaves. The absence proof is kind 0 with no level set."
+    },
+    {
+      "id": "SMT-002",
+      "purpose": "Single insert, lowest key.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82"
+      },
+      "expected_root": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "01",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "expected_non_inclusion_proof": {
+        "key": "8000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": {
+          "path": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "2767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        },
+        "serialized": "0200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+        "serialized_len": 101
+      },
+      "note": "A one-leaf tree's root is the leaf hash. Both proofs have no level; the absence proof is kind 2 and names the one leaf."
+    },
+    {
+      "id": "SMT-003",
+      "purpose": "Single insert, highest key 0xFF..FF.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "value": "ff"
+        }
+      ],
+      "resulting_state": {
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff": "ff"
+      },
+      "expected_leaf_hashes": {
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff": "6d3e6b46436b7de4e3f6a357618385e969387a21b7f2b49bec21f3b91c8edb9b"
+      },
+      "expected_root": "6d3e6b46436b7de4e3f6a357618385e969387a21b7f2b49bec21f3b91c8edb9b",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "present": true,
+        "value": "ff",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "expected_non_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": {
+          "path": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "value_len": 1,
+          "value_hash": "444b89ecce395aec5dc98f19defd3a23bca0822fc72226f58ca46a17eeeca442"
+        },
+        "serialized": "020000000000000000000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00000001444b89ecce395aec5dc98f19defd3a23bca0822fc72226f58ca46a17eeeca442",
+        "serialized_len": 101
+      },
+      "note": "As SMT-002 with every path bit set."
+    },
+    {
+      "id": "SMT-004",
+      "purpose": "Two keys that share 255 leading bits.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01"
+        },
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "02"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "0000000000000000000000000000000000000000000000000000000000000001": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7"
+      },
+      "expected_root": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [
+        {
+          "level": 255,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+          "hash": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "01",
+        "kind": 1,
+        "levels": [
+          255
+        ],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000001",
+        "siblings_deepest_first": [
+          "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7"
+        ],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000001809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+        "serialized_len": 65
+      },
+      "expected_non_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [
+          255
+        ],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000001",
+        "siblings_deepest_first": [
+          "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7"
+        ],
+        "other_leaf": {
+          "path": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "2767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        },
+        "serialized": "020000000000000000000000000000000000000000000000000000000000000001809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf70000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+        "serialized_len": 133
+      },
+      "note": "One node, at level 255. The walk for the absent key 0x40.. follows its bit 255 (0) and ends at K_A; the two differ at bit 1, which is not a level of the walk."
+    },
+    {
+      "id": "SMT-005",
+      "purpose": "Update an existing key to a new value; the root changes.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01"
+      },
+      "operations": [
+        {
+          "op": "update",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "09"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "09"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48"
+      },
+      "expected_root": "ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48",
+      "root_before": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "09",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "note": ""
+    },
+    {
+      "id": "SMT-006",
+      "purpose": "Update an existing key to the identical value; the root is unchanged.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01"
+      },
+      "operations": [
+        {
+          "op": "update",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82"
+      },
+      "expected_root": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+      "root_before": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "01",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "note": ""
+    },
+    {
+      "id": "SMT-007",
+      "purpose": "Delete an existing key; the root equals the tree that never held it.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "delete",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "resulting_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "root_before": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "8000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "02",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "expected_non_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": {
+          "path": "8000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "0a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017"
+        },
+        "serialized": "0200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000010a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017",
+        "serialized_len": 101
+      },
+      "note": "The sibling leaf replaces the node: the root is K_B's leaf hash."
+    },
+    {
+      "id": "SMT-008",
+      "purpose": "Delete a key that is absent; the root is unchanged.",
+      "initial_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "delete",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "resulting_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "root_before": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "expected_nodes": [],
+      "expected_non_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": {
+          "path": "8000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "0a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017"
+        },
+        "serialized": "0200000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000010a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017",
+        "serialized_len": 101
+      },
+      "note": "",
+      "root_after": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+    },
+    {
+      "id": "SMT-009",
+      "purpose": "Insert a key with a present, zero-length value.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": ""
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": ""
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "06c11c5d133a8846e5f86dac8897c542a5b4d4e8a01b22479029cee314ffa0bc"
+      },
+      "expected_root": "06c11c5d133a8846e5f86dac8897c542a5b4d4e8a01b22479029cee314ffa0bc",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "",
+        "kind": 1,
+        "levels": [],
+        "levels_bitmap": "0000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [],
+        "other_leaf": null,
+        "serialized": "010000000000000000000000000000000000000000000000000000000000000000",
+        "serialized_len": 33
+      },
+      "note": "value_len = 0 and value_hash = SHA3-256(\"\"). The leaf exists."
+    },
+    {
+      "id": "SMT-010",
+      "purpose": "A present-empty value yields a different root than the key being absent.",
+      "initial_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": ""
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "06c11c5d133a8846e5f86dac8897c542a5b4d4e8a01b22479029cee314ffa0bc",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "263094f3f96ba95ed4b0637cb492bd2be5e4f8ea1edfb9c1b4ba6c60cf1f5fef",
+      "root_before": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "06c11c5d133a8846e5f86dac8897c542a5b4d4e8a01b22479029cee314ffa0bc",
+          "right": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "hash": "263094f3f96ba95ed4b0637cb492bd2be5e4f8ea1edfb9c1b4ba6c60cf1f5fef"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "",
+        "kind": 1,
+        "levels": [
+          0
+        ],
+        "levels_bitmap": "8000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "018000000000000000000000000000000000000000000000000000000000000000c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 65
+      },
+      "note": "",
+      "root_absent": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "root_present_empty": "263094f3f96ba95ed4b0637cb492bd2be5e4f8ea1edfb9c1b4ba6c60cf1f5fef",
+      "leaf_hash_present_empty": "06c11c5d133a8846e5f86dac8897c542a5b4d4e8a01b22479029cee314ffa0bc",
+      "assert_distinct": true
+    },
+    {
+      "id": "SMT-011",
+      "purpose": "Inclusion proof through two nodes.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb",
+          "right": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "hash": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf"
+        },
+        {
+          "level": 1,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "hash": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "03",
+        "kind": 1,
+        "levels": [
+          0,
+          1
+        ],
+        "levels_bitmap": "c000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 97
+      },
+      "note": "Root node at level 0 (K_B on the right), a node at level 1 below it (K_A, K_C). The proof holds K_A's leaf hash, then K_B's."
+    },
+    {
+      "id": "SMT-012",
+      "purpose": "Non-inclusion proof for a key whose walk passes two nodes.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb",
+          "right": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "hash": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf"
+        },
+        {
+          "level": 1,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "hash": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb"
+        }
+      ],
+      "expected_non_inclusion_proof": {
+        "key": "2000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [
+          0,
+          1
+        ],
+        "levels_bitmap": "c000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": {
+          "path": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "2767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        },
+        "serialized": "02c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095ec75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb85400000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+        "serialized_len": 165
+      },
+      "note": "0x20.. has bits 0 and 1 clear, so its walk ends at K_A. It differs from K_A at bit 2, which is not a level of the walk.",
+      "absent_key": "2000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "SMT-013",
+      "purpose": "A StateDiff, entries ascending by key, applied in one step.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01"
+      },
+      "operations": [
+        {
+          "op": "apply_statediff_entry",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "09"
+        },
+        {
+          "op": "apply_statediff_entry",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "03"
+        },
+        {
+          "op": "apply_statediff_entry",
+          "key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "02"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "09",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "bd67d215b03c66c1dc55b49e6e81fb40dfb901f3dc987cb43743f3cf639a22f0",
+      "root_before": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "ed270492c6107c8ec1b7b3c3e3579e78c2a77996514b71d3ac1568568b3ca09c",
+          "right": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "hash": "bd67d215b03c66c1dc55b49e6e81fb40dfb901f3dc987cb43743f3cf639a22f0"
+        },
+        {
+          "level": 1,
+          "left": "ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48",
+          "right": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "hash": "ed270492c6107c8ec1b7b3c3e3579e78c2a77996514b71d3ac1568568b3ca09c"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "03",
+        "kind": 1,
+        "levels": [
+          0,
+          1
+        ],
+        "levels_bitmap": "c000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48",
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "01c000000000000000000000000000000000000000000000000000000000000000ec7f679728a7a16debacd966e8f6b4237d3e144ed1e2e814b9d9a4a32e5aed48c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 97
+      },
+      "note": "",
+      "statediff_key_order": [
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "4000000000000000000000000000000000000000000000000000000000000000",
+        "8000000000000000000000000000000000000000000000000000000000000000"
+      ]
+    },
+    {
+      "id": "SMT-014",
+      "purpose": "The incremental root equals a full recomputation after every insert.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01"
+        },
+        {
+          "op": "insert",
+          "key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "value": "02"
+        },
+        {
+          "op": "insert",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "value": "03"
+        },
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000001",
+          "value": "04"
+        },
+        {
+          "op": "insert",
+          "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "value": "05"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "04",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02",
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff": "05"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "0000000000000000000000000000000000000000000000000000000000000001": "d2d1ebd4588cc11f40ca436f1e56e2f06d236327dfa8153df2aa84059510233a",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff": "8ed63c733223be03aafe964b4e4b1fdbe2561c00a4284f63a0e3ac6340dbf554"
+      },
+      "expected_root": "a8296fa63cc09885fbc127c19cc07185648b6904af996becdffbcf9ebff551de",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "407e4edbb36b102119f5d0807c18403c6ba8bf4583fdb2ce468f49ffd4fdfe4e",
+          "right": "4e71bea94cd46b5139776b353ff20cb60a5676371978461d1a2eebeb97389f1d",
+          "hash": "a8296fa63cc09885fbc127c19cc07185648b6904af996becdffbcf9ebff551de"
+        },
+        {
+          "level": 1,
+          "left": "2aea3c51ea3e249436fc91d6622bfae350ba550a1f918ffc78133db9c12cd757",
+          "right": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "hash": "407e4edbb36b102119f5d0807c18403c6ba8bf4583fdb2ce468f49ffd4fdfe4e"
+        },
+        {
+          "level": 255,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "d2d1ebd4588cc11f40ca436f1e56e2f06d236327dfa8153df2aa84059510233a",
+          "hash": "2aea3c51ea3e249436fc91d6622bfae350ba550a1f918ffc78133db9c12cd757"
+        },
+        {
+          "level": 1,
+          "left": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "right": "8ed63c733223be03aafe964b4e4b1fdbe2561c00a4284f63a0e3ac6340dbf554",
+          "hash": "4e71bea94cd46b5139776b353ff20cb60a5676371978461d1a2eebeb97389f1d"
+        }
+      ],
+      "note": "",
+      "steps": [
+        {
+          "after_insert_key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "incremental_root": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "full_recompute_root": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "equal": true
+        },
+        {
+          "after_insert_key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "incremental_root": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+          "full_recompute_root": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+          "equal": true
+        },
+        {
+          "after_insert_key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "incremental_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "full_recompute_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "equal": true
+        },
+        {
+          "after_insert_key": "0000000000000000000000000000000000000000000000000000000000000001",
+          "incremental_root": "5fb23bdde7310e9fafea8a84089896d5722fd45582dc04de9de5f1d5794254c1",
+          "full_recompute_root": "5fb23bdde7310e9fafea8a84089896d5722fd45582dc04de9de5f1d5794254c1",
+          "equal": true
+        },
+        {
+          "after_insert_key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "incremental_root": "a8296fa63cc09885fbc127c19cc07185648b6904af996becdffbcf9ebff551de",
+          "full_recompute_root": "a8296fa63cc09885fbc127c19cc07185648b6904af996becdffbcf9ebff551de",
+          "equal": true
+        }
+      ],
+      "all_equal": true
+    },
+    {
+      "id": "SMT-015",
+      "purpose": "Delete a leaf whose sibling is a subtree: the subtree takes the node's place unchanged.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "delete",
+          "key": "8000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e"
+      },
+      "expected_root": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb",
+      "root_before": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "expected_nodes": [
+        {
+          "level": 1,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "hash": "e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "03",
+        "kind": 1,
+        "levels": [
+          1
+        ],
+        "levels_bitmap": "4000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82"
+        ],
+        "other_leaf": null,
+        "serialized": "014000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "serialized_len": 65
+      },
+      "note": "Before: node(0, node(1, K_A, K_C), K_B). After: node(1, K_A, K_C), the same hash the left child had."
+    },
+    {
+      "id": "SMT-016",
+      "purpose": "Delete a leaf whose sibling is a leaf, below another node.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "delete",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "resulting_state": {
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "8118a7bc19104e584ee1eda2a00d5b0a64e10afdc26f350b960d79d0eb91fae8",
+      "root_before": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+          "right": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "hash": "8118a7bc19104e584ee1eda2a00d5b0a64e10afdc26f350b960d79d0eb91fae8"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "03",
+        "kind": 1,
+        "levels": [
+          0
+        ],
+        "levels_bitmap": "8000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "018000000000000000000000000000000000000000000000000000000000000000c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 65
+      },
+      "note": "Before: node(0, node(1, K_A, K_C), K_B). After: node(0, K_C, K_B): K_C's leaf replaces the level-1 node."
+    },
+    {
+      "id": "SMT-017",
+      "purpose": "Two deletes under one node in one StateDiff.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02",
+        "c000000000000000000000000000000000000000000000000000000000000000": "05"
+      },
+      "operations": [
+        {
+          "op": "apply_statediff_entry",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        },
+        {
+          "op": "apply_statediff_entry",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        }
+      ],
+      "resulting_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02",
+        "c000000000000000000000000000000000000000000000000000000000000000": "05"
+      },
+      "expected_leaf_hashes": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "c000000000000000000000000000000000000000000000000000000000000000": "592b9fe12bbecb767d88a118b2ba265faf31fda4492d9e9f4462a925f24cf75a"
+      },
+      "expected_root": "477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f",
+      "root_before": "b1e6e3b924baca9e7c964a6abb76fc4da591a2887902feab67fdbdf73c034c5f",
+      "expected_nodes": [
+        {
+          "level": 1,
+          "left": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "right": "592b9fe12bbecb767d88a118b2ba265faf31fda4492d9e9f4462a925f24cf75a",
+          "hash": "477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "c000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "05",
+        "kind": 1,
+        "levels": [
+          1
+        ],
+        "levels_bitmap": "4000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "014000000000000000000000000000000000000000000000000000000000000000c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 65
+      },
+      "note": "Before: node(0, node(1, K_A, K_C), node(1, K_B, K_E)). After: node(1, K_B, K_E), the hash the right child had."
+    },
+    {
+      "id": "SMT-018",
+      "purpose": "An insert that adds a node above an existing node.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "02"
+      },
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0080000000000000000000000000000000000000000000000000000000000000",
+          "value": "07"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "02",
+        "0080000000000000000000000000000000000000000000000000000000000000": "07"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "0000000000000000000000000000000000000000000000000000000000000001": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+        "0080000000000000000000000000000000000000000000000000000000000000": "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f"
+      },
+      "expected_root": "7be41f9e89bf28c2638c8b754f8f69183b83b9c1165286a7e9344a371a3ac443",
+      "root_before": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87",
+      "expected_nodes": [
+        {
+          "level": 8,
+          "left": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87",
+          "right": "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f",
+          "hash": "7be41f9e89bf28c2638c8b754f8f69183b83b9c1165286a7e9344a371a3ac443"
+        },
+        {
+          "level": 255,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+          "hash": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "0080000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "07",
+        "kind": 1,
+        "levels": [
+          8
+        ],
+        "levels_bitmap": "0080000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87"
+        ],
+        "other_leaf": null,
+        "serialized": "010080000000000000000000000000000000000000000000000000000000000000063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87",
+        "serialized_len": 65
+      },
+      "expected_non_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": false,
+        "value": null,
+        "kind": 2,
+        "levels": [
+          8,
+          255
+        ],
+        "levels_bitmap": "0080000000000000000000000000000000000000000000000000000000000001",
+        "siblings_deepest_first": [
+          "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+          "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f"
+        ],
+        "other_leaf": {
+          "path": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value_len": 1,
+          "value_hash": "2767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        },
+        "serialized": "020080000000000000000000000000000000000000000000000000000000000001809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f0000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+        "serialized_len": 165
+      },
+      "note": "0x0080.. differs from K_A and K_D first at bit 8. The new node at level 8 holds the level-255 node, unchanged, as its left child."
+    },
+    {
+      "id": "SMT-019",
+      "purpose": "An insert that adds a node between two existing nodes.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "02",
+        "8000000000000000000000000000000000000000000000000000000000000000": "03"
+      },
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0080000000000000000000000000000000000000000000000000000000000000",
+          "value": "07"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "0000000000000000000000000000000000000000000000000000000000000001": "02",
+        "0080000000000000000000000000000000000000000000000000000000000000": "07",
+        "8000000000000000000000000000000000000000000000000000000000000000": "03"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "0000000000000000000000000000000000000000000000000000000000000001": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+        "0080000000000000000000000000000000000000000000000000000000000000": "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f",
+        "8000000000000000000000000000000000000000000000000000000000000000": "04589fe4606507ab24d476e42e16241522b0b05b12a835476cb78e14d3bebce2"
+      },
+      "expected_root": "aad68368bbe71b2d2962c4406afebc84f516defe43a6b2d43e6b46e6f70b9346",
+      "root_before": "5d4f7640132e31967e4cdd2e81cd0b80951b5f02c8991f6002944d741e3d395c",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "7be41f9e89bf28c2638c8b754f8f69183b83b9c1165286a7e9344a371a3ac443",
+          "right": "04589fe4606507ab24d476e42e16241522b0b05b12a835476cb78e14d3bebce2",
+          "hash": "aad68368bbe71b2d2962c4406afebc84f516defe43a6b2d43e6b46e6f70b9346"
+        },
+        {
+          "level": 8,
+          "left": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87",
+          "right": "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f",
+          "hash": "7be41f9e89bf28c2638c8b754f8f69183b83b9c1165286a7e9344a371a3ac443"
+        },
+        {
+          "level": 255,
+          "left": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "right": "809c581036a0f623ec7ddc6faf8adeb92f175165d462583839858afd037dccf7",
+          "hash": "063749daa823a0d5b2f22263969a1bad192dd47bb8076321007d7f6f565c0a87"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000001",
+        "present": true,
+        "value": "02",
+        "kind": 1,
+        "levels": [
+          0,
+          8,
+          255
+        ],
+        "levels_bitmap": "8080000000000000000000000000000000000000000000000000000000000001",
+        "siblings_deepest_first": [
+          "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f",
+          "04589fe4606507ab24d476e42e16241522b0b05b12a835476cb78e14d3bebce2"
+        ],
+        "other_leaf": null,
+        "serialized": "018080000000000000000000000000000000000000000000000000000000000001103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82a13d61d070d628cd4ee2c455a507c5ac51a5de7679faa78ed17a84910a31386f04589fe4606507ab24d476e42e16241522b0b05b12a835476cb78e14d3bebce2",
+        "serialized_len": 129
+      },
+      "note": "Levels on K_D's path go from {0, 255} to {0, 8, 255}."
+    },
+    {
+      "id": "SMT-020",
+      "purpose": "A 32-byte value and a 300-byte value.",
+      "initial_state": {},
+      "operations": [
+        {
+          "op": "insert",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        {
+          "op": "insert",
+          "key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "2222222222222222222222222222222222222222222222222222222222222222",
+        "8000000000000000000000000000000000000000000000000000000000000000": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "8b34eef8a8d985f59f2415aa373508cbf9800b373b9b9efab86e6419900a32f8",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c806fec97e8a45925ea086a373d3d16c88b92c8de856a4d21943e1a3b2bd431c"
+      },
+      "expected_root": "73f177cb7f2c1dd6880ea6950663cdf7261ab02cae5d12a15a2544da1d14196b",
+      "root_before": "0000000000000000000000000000000000000000000000000000000000000000",
+      "expected_nodes": [
+        {
+          "level": 0,
+          "left": "8b34eef8a8d985f59f2415aa373508cbf9800b373b9b9efab86e6419900a32f8",
+          "right": "c806fec97e8a45925ea086a373d3d16c88b92c8de856a4d21943e1a3b2bd431c",
+          "hash": "73f177cb7f2c1dd6880ea6950663cdf7261ab02cae5d12a15a2544da1d14196b"
+        }
+      ],
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "2222222222222222222222222222222222222222222222222222222222222222",
+        "kind": 1,
+        "levels": [
+          0
+        ],
+        "levels_bitmap": "8000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "c806fec97e8a45925ea086a373d3d16c88b92c8de856a4d21943e1a3b2bd431c"
+        ],
+        "other_leaf": null,
+        "serialized": "018000000000000000000000000000000000000000000000000000000000000000c806fec97e8a45925ea086a373d3d16c88b92c8de856a4d21943e1a3b2bd431c",
+        "serialized_len": 65
+      },
+      "note": "A leaf with a 32-byte value is not readable as a node: the tag byte and the length differ. The 300-byte value hashes over three SHA3 blocks."
+    },
+    {
+      "id": "SMT-021",
+      "purpose": "A path of 256 nodes: the key 0x00..00 beside 256 keys that each differ from it in one bit.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "00",
+        "0000000000000000000000000000000000000000000000000000000000000001": "ff",
+        "0000000000000000000000000000000000000000000000000000000000000002": "fe",
+        "0000000000000000000000000000000000000000000000000000000000000004": "fd",
+        "0000000000000000000000000000000000000000000000000000000000000008": "fc",
+        "0000000000000000000000000000000000000000000000000000000000000010": "fb",
+        "0000000000000000000000000000000000000000000000000000000000000020": "fa",
+        "0000000000000000000000000000000000000000000000000000000000000040": "f9",
+        "0000000000000000000000000000000000000000000000000000000000000080": "f8",
+        "0000000000000000000000000000000000000000000000000000000000000100": "f7",
+        "0000000000000000000000000000000000000000000000000000000000000200": "f6",
+        "0000000000000000000000000000000000000000000000000000000000000400": "f5",
+        "0000000000000000000000000000000000000000000000000000000000000800": "f4",
+        "0000000000000000000000000000000000000000000000000000000000001000": "f3",
+        "0000000000000000000000000000000000000000000000000000000000002000": "f2",
+        "0000000000000000000000000000000000000000000000000000000000004000": "f1",
+        "0000000000000000000000000000000000000000000000000000000000008000": "f0",
+        "0000000000000000000000000000000000000000000000000000000000010000": "ef",
+        "0000000000000000000000000000000000000000000000000000000000020000": "ee",
+        "0000000000000000000000000000000000000000000000000000000000040000": "ed",
+        "0000000000000000000000000000000000000000000000000000000000080000": "ec",
+        "0000000000000000000000000000000000000000000000000000000000100000": "eb",
+        "0000000000000000000000000000000000000000000000000000000000200000": "ea",
+        "0000000000000000000000000000000000000000000000000000000000400000": "e9",
+        "0000000000000000000000000000000000000000000000000000000000800000": "e8",
+        "0000000000000000000000000000000000000000000000000000000001000000": "e7",
+        "0000000000000000000000000000000000000000000000000000000002000000": "e6",
+        "0000000000000000000000000000000000000000000000000000000004000000": "e5",
+        "0000000000000000000000000000000000000000000000000000000008000000": "e4",
+        "0000000000000000000000000000000000000000000000000000000010000000": "e3",
+        "0000000000000000000000000000000000000000000000000000000020000000": "e2",
+        "0000000000000000000000000000000000000000000000000000000040000000": "e1",
+        "0000000000000000000000000000000000000000000000000000000080000000": "e0",
+        "0000000000000000000000000000000000000000000000000000000100000000": "df",
+        "0000000000000000000000000000000000000000000000000000000200000000": "de",
+        "0000000000000000000000000000000000000000000000000000000400000000": "dd",
+        "0000000000000000000000000000000000000000000000000000000800000000": "dc",
+        "0000000000000000000000000000000000000000000000000000001000000000": "db",
+        "0000000000000000000000000000000000000000000000000000002000000000": "da",
+        "0000000000000000000000000000000000000000000000000000004000000000": "d9",
+        "0000000000000000000000000000000000000000000000000000008000000000": "d8",
+        "0000000000000000000000000000000000000000000000000000010000000000": "d7",
+        "0000000000000000000000000000000000000000000000000000020000000000": "d6",
+        "0000000000000000000000000000000000000000000000000000040000000000": "d5",
+        "0000000000000000000000000000000000000000000000000000080000000000": "d4",
+        "0000000000000000000000000000000000000000000000000000100000000000": "d3",
+        "0000000000000000000000000000000000000000000000000000200000000000": "d2",
+        "0000000000000000000000000000000000000000000000000000400000000000": "d1",
+        "0000000000000000000000000000000000000000000000000000800000000000": "d0",
+        "0000000000000000000000000000000000000000000000000001000000000000": "cf",
+        "0000000000000000000000000000000000000000000000000002000000000000": "ce",
+        "0000000000000000000000000000000000000000000000000004000000000000": "cd",
+        "0000000000000000000000000000000000000000000000000008000000000000": "cc",
+        "0000000000000000000000000000000000000000000000000010000000000000": "cb",
+        "0000000000000000000000000000000000000000000000000020000000000000": "ca",
+        "0000000000000000000000000000000000000000000000000040000000000000": "c9",
+        "0000000000000000000000000000000000000000000000000080000000000000": "c8",
+        "0000000000000000000000000000000000000000000000000100000000000000": "c7",
+        "0000000000000000000000000000000000000000000000000200000000000000": "c6",
+        "0000000000000000000000000000000000000000000000000400000000000000": "c5",
+        "0000000000000000000000000000000000000000000000000800000000000000": "c4",
+        "0000000000000000000000000000000000000000000000001000000000000000": "c3",
+        "0000000000000000000000000000000000000000000000002000000000000000": "c2",
+        "0000000000000000000000000000000000000000000000004000000000000000": "c1",
+        "0000000000000000000000000000000000000000000000008000000000000000": "c0",
+        "0000000000000000000000000000000000000000000000010000000000000000": "bf",
+        "0000000000000000000000000000000000000000000000020000000000000000": "be",
+        "0000000000000000000000000000000000000000000000040000000000000000": "bd",
+        "0000000000000000000000000000000000000000000000080000000000000000": "bc",
+        "0000000000000000000000000000000000000000000000100000000000000000": "bb",
+        "0000000000000000000000000000000000000000000000200000000000000000": "ba",
+        "0000000000000000000000000000000000000000000000400000000000000000": "b9",
+        "0000000000000000000000000000000000000000000000800000000000000000": "b8",
+        "0000000000000000000000000000000000000000000001000000000000000000": "b7",
+        "0000000000000000000000000000000000000000000002000000000000000000": "b6",
+        "0000000000000000000000000000000000000000000004000000000000000000": "b5",
+        "0000000000000000000000000000000000000000000008000000000000000000": "b4",
+        "0000000000000000000000000000000000000000000010000000000000000000": "b3",
+        "0000000000000000000000000000000000000000000020000000000000000000": "b2",
+        "0000000000000000000000000000000000000000000040000000000000000000": "b1",
+        "0000000000000000000000000000000000000000000080000000000000000000": "b0",
+        "0000000000000000000000000000000000000000000100000000000000000000": "af",
+        "0000000000000000000000000000000000000000000200000000000000000000": "ae",
+        "0000000000000000000000000000000000000000000400000000000000000000": "ad",
+        "0000000000000000000000000000000000000000000800000000000000000000": "ac",
+        "0000000000000000000000000000000000000000001000000000000000000000": "ab",
+        "0000000000000000000000000000000000000000002000000000000000000000": "aa",
+        "0000000000000000000000000000000000000000004000000000000000000000": "a9",
+        "0000000000000000000000000000000000000000008000000000000000000000": "a8",
+        "0000000000000000000000000000000000000000010000000000000000000000": "a7",
+        "0000000000000000000000000000000000000000020000000000000000000000": "a6",
+        "0000000000000000000000000000000000000000040000000000000000000000": "a5",
+        "0000000000000000000000000000000000000000080000000000000000000000": "a4",
+        "0000000000000000000000000000000000000000100000000000000000000000": "a3",
+        "0000000000000000000000000000000000000000200000000000000000000000": "a2",
+        "0000000000000000000000000000000000000000400000000000000000000000": "a1",
+        "0000000000000000000000000000000000000000800000000000000000000000": "a0",
+        "0000000000000000000000000000000000000001000000000000000000000000": "9f",
+        "0000000000000000000000000000000000000002000000000000000000000000": "9e",
+        "0000000000000000000000000000000000000004000000000000000000000000": "9d",
+        "0000000000000000000000000000000000000008000000000000000000000000": "9c",
+        "0000000000000000000000000000000000000010000000000000000000000000": "9b",
+        "0000000000000000000000000000000000000020000000000000000000000000": "9a",
+        "0000000000000000000000000000000000000040000000000000000000000000": "99",
+        "0000000000000000000000000000000000000080000000000000000000000000": "98",
+        "0000000000000000000000000000000000000100000000000000000000000000": "97",
+        "0000000000000000000000000000000000000200000000000000000000000000": "96",
+        "0000000000000000000000000000000000000400000000000000000000000000": "95",
+        "0000000000000000000000000000000000000800000000000000000000000000": "94",
+        "0000000000000000000000000000000000001000000000000000000000000000": "93",
+        "0000000000000000000000000000000000002000000000000000000000000000": "92",
+        "0000000000000000000000000000000000004000000000000000000000000000": "91",
+        "0000000000000000000000000000000000008000000000000000000000000000": "90",
+        "0000000000000000000000000000000000010000000000000000000000000000": "8f",
+        "0000000000000000000000000000000000020000000000000000000000000000": "8e",
+        "0000000000000000000000000000000000040000000000000000000000000000": "8d",
+        "0000000000000000000000000000000000080000000000000000000000000000": "8c",
+        "0000000000000000000000000000000000100000000000000000000000000000": "8b",
+        "0000000000000000000000000000000000200000000000000000000000000000": "8a",
+        "0000000000000000000000000000000000400000000000000000000000000000": "89",
+        "0000000000000000000000000000000000800000000000000000000000000000": "88",
+        "0000000000000000000000000000000001000000000000000000000000000000": "87",
+        "0000000000000000000000000000000002000000000000000000000000000000": "86",
+        "0000000000000000000000000000000004000000000000000000000000000000": "85",
+        "0000000000000000000000000000000008000000000000000000000000000000": "84",
+        "0000000000000000000000000000000010000000000000000000000000000000": "83",
+        "0000000000000000000000000000000020000000000000000000000000000000": "82",
+        "0000000000000000000000000000000040000000000000000000000000000000": "81",
+        "0000000000000000000000000000000080000000000000000000000000000000": "80",
+        "0000000000000000000000000000000100000000000000000000000000000000": "7f",
+        "0000000000000000000000000000000200000000000000000000000000000000": "7e",
+        "0000000000000000000000000000000400000000000000000000000000000000": "7d",
+        "0000000000000000000000000000000800000000000000000000000000000000": "7c",
+        "0000000000000000000000000000001000000000000000000000000000000000": "7b",
+        "0000000000000000000000000000002000000000000000000000000000000000": "7a",
+        "0000000000000000000000000000004000000000000000000000000000000000": "79",
+        "0000000000000000000000000000008000000000000000000000000000000000": "78",
+        "0000000000000000000000000000010000000000000000000000000000000000": "77",
+        "0000000000000000000000000000020000000000000000000000000000000000": "76",
+        "0000000000000000000000000000040000000000000000000000000000000000": "75",
+        "0000000000000000000000000000080000000000000000000000000000000000": "74",
+        "0000000000000000000000000000100000000000000000000000000000000000": "73",
+        "0000000000000000000000000000200000000000000000000000000000000000": "72",
+        "0000000000000000000000000000400000000000000000000000000000000000": "71",
+        "0000000000000000000000000000800000000000000000000000000000000000": "70",
+        "0000000000000000000000000001000000000000000000000000000000000000": "6f",
+        "0000000000000000000000000002000000000000000000000000000000000000": "6e",
+        "0000000000000000000000000004000000000000000000000000000000000000": "6d",
+        "0000000000000000000000000008000000000000000000000000000000000000": "6c",
+        "0000000000000000000000000010000000000000000000000000000000000000": "6b",
+        "0000000000000000000000000020000000000000000000000000000000000000": "6a",
+        "0000000000000000000000000040000000000000000000000000000000000000": "69",
+        "0000000000000000000000000080000000000000000000000000000000000000": "68",
+        "0000000000000000000000000100000000000000000000000000000000000000": "67",
+        "0000000000000000000000000200000000000000000000000000000000000000": "66",
+        "0000000000000000000000000400000000000000000000000000000000000000": "65",
+        "0000000000000000000000000800000000000000000000000000000000000000": "64",
+        "0000000000000000000000001000000000000000000000000000000000000000": "63",
+        "0000000000000000000000002000000000000000000000000000000000000000": "62",
+        "0000000000000000000000004000000000000000000000000000000000000000": "61",
+        "0000000000000000000000008000000000000000000000000000000000000000": "60",
+        "0000000000000000000000010000000000000000000000000000000000000000": "5f",
+        "0000000000000000000000020000000000000000000000000000000000000000": "5e",
+        "0000000000000000000000040000000000000000000000000000000000000000": "5d",
+        "0000000000000000000000080000000000000000000000000000000000000000": "5c",
+        "0000000000000000000000100000000000000000000000000000000000000000": "5b",
+        "0000000000000000000000200000000000000000000000000000000000000000": "5a",
+        "0000000000000000000000400000000000000000000000000000000000000000": "59",
+        "0000000000000000000000800000000000000000000000000000000000000000": "58",
+        "0000000000000000000001000000000000000000000000000000000000000000": "57",
+        "0000000000000000000002000000000000000000000000000000000000000000": "56",
+        "0000000000000000000004000000000000000000000000000000000000000000": "55",
+        "0000000000000000000008000000000000000000000000000000000000000000": "54",
+        "0000000000000000000010000000000000000000000000000000000000000000": "53",
+        "0000000000000000000020000000000000000000000000000000000000000000": "52",
+        "0000000000000000000040000000000000000000000000000000000000000000": "51",
+        "0000000000000000000080000000000000000000000000000000000000000000": "50",
+        "0000000000000000000100000000000000000000000000000000000000000000": "4f",
+        "0000000000000000000200000000000000000000000000000000000000000000": "4e",
+        "0000000000000000000400000000000000000000000000000000000000000000": "4d",
+        "0000000000000000000800000000000000000000000000000000000000000000": "4c",
+        "0000000000000000001000000000000000000000000000000000000000000000": "4b",
+        "0000000000000000002000000000000000000000000000000000000000000000": "4a",
+        "0000000000000000004000000000000000000000000000000000000000000000": "49",
+        "0000000000000000008000000000000000000000000000000000000000000000": "48",
+        "0000000000000000010000000000000000000000000000000000000000000000": "47",
+        "0000000000000000020000000000000000000000000000000000000000000000": "46",
+        "0000000000000000040000000000000000000000000000000000000000000000": "45",
+        "0000000000000000080000000000000000000000000000000000000000000000": "44",
+        "0000000000000000100000000000000000000000000000000000000000000000": "43",
+        "0000000000000000200000000000000000000000000000000000000000000000": "42",
+        "0000000000000000400000000000000000000000000000000000000000000000": "41",
+        "0000000000000000800000000000000000000000000000000000000000000000": "40",
+        "0000000000000001000000000000000000000000000000000000000000000000": "3f",
+        "0000000000000002000000000000000000000000000000000000000000000000": "3e",
+        "0000000000000004000000000000000000000000000000000000000000000000": "3d",
+        "0000000000000008000000000000000000000000000000000000000000000000": "3c",
+        "0000000000000010000000000000000000000000000000000000000000000000": "3b",
+        "0000000000000020000000000000000000000000000000000000000000000000": "3a",
+        "0000000000000040000000000000000000000000000000000000000000000000": "39",
+        "0000000000000080000000000000000000000000000000000000000000000000": "38",
+        "0000000000000100000000000000000000000000000000000000000000000000": "37",
+        "0000000000000200000000000000000000000000000000000000000000000000": "36",
+        "0000000000000400000000000000000000000000000000000000000000000000": "35",
+        "0000000000000800000000000000000000000000000000000000000000000000": "34",
+        "0000000000001000000000000000000000000000000000000000000000000000": "33",
+        "0000000000002000000000000000000000000000000000000000000000000000": "32",
+        "0000000000004000000000000000000000000000000000000000000000000000": "31",
+        "0000000000008000000000000000000000000000000000000000000000000000": "30",
+        "0000000000010000000000000000000000000000000000000000000000000000": "2f",
+        "0000000000020000000000000000000000000000000000000000000000000000": "2e",
+        "0000000000040000000000000000000000000000000000000000000000000000": "2d",
+        "0000000000080000000000000000000000000000000000000000000000000000": "2c",
+        "0000000000100000000000000000000000000000000000000000000000000000": "2b",
+        "0000000000200000000000000000000000000000000000000000000000000000": "2a",
+        "0000000000400000000000000000000000000000000000000000000000000000": "29",
+        "0000000000800000000000000000000000000000000000000000000000000000": "28",
+        "0000000001000000000000000000000000000000000000000000000000000000": "27",
+        "0000000002000000000000000000000000000000000000000000000000000000": "26",
+        "0000000004000000000000000000000000000000000000000000000000000000": "25",
+        "0000000008000000000000000000000000000000000000000000000000000000": "24",
+        "0000000010000000000000000000000000000000000000000000000000000000": "23",
+        "0000000020000000000000000000000000000000000000000000000000000000": "22",
+        "0000000040000000000000000000000000000000000000000000000000000000": "21",
+        "0000000080000000000000000000000000000000000000000000000000000000": "20",
+        "0000000100000000000000000000000000000000000000000000000000000000": "1f",
+        "0000000200000000000000000000000000000000000000000000000000000000": "1e",
+        "0000000400000000000000000000000000000000000000000000000000000000": "1d",
+        "0000000800000000000000000000000000000000000000000000000000000000": "1c",
+        "0000001000000000000000000000000000000000000000000000000000000000": "1b",
+        "0000002000000000000000000000000000000000000000000000000000000000": "1a",
+        "0000004000000000000000000000000000000000000000000000000000000000": "19",
+        "0000008000000000000000000000000000000000000000000000000000000000": "18",
+        "0000010000000000000000000000000000000000000000000000000000000000": "17",
+        "0000020000000000000000000000000000000000000000000000000000000000": "16",
+        "0000040000000000000000000000000000000000000000000000000000000000": "15",
+        "0000080000000000000000000000000000000000000000000000000000000000": "14",
+        "0000100000000000000000000000000000000000000000000000000000000000": "13",
+        "0000200000000000000000000000000000000000000000000000000000000000": "12",
+        "0000400000000000000000000000000000000000000000000000000000000000": "11",
+        "0000800000000000000000000000000000000000000000000000000000000000": "10",
+        "0001000000000000000000000000000000000000000000000000000000000000": "0f",
+        "0002000000000000000000000000000000000000000000000000000000000000": "0e",
+        "0004000000000000000000000000000000000000000000000000000000000000": "0d",
+        "0008000000000000000000000000000000000000000000000000000000000000": "0c",
+        "0010000000000000000000000000000000000000000000000000000000000000": "0b",
+        "0020000000000000000000000000000000000000000000000000000000000000": "0a",
+        "0040000000000000000000000000000000000000000000000000000000000000": "09",
+        "0080000000000000000000000000000000000000000000000000000000000000": "08",
+        "0100000000000000000000000000000000000000000000000000000000000000": "07",
+        "0200000000000000000000000000000000000000000000000000000000000000": "06",
+        "0400000000000000000000000000000000000000000000000000000000000000": "05",
+        "0800000000000000000000000000000000000000000000000000000000000000": "04",
+        "1000000000000000000000000000000000000000000000000000000000000000": "03",
+        "2000000000000000000000000000000000000000000000000000000000000000": "02",
+        "4000000000000000000000000000000000000000000000000000000000000000": "01",
+        "8000000000000000000000000000000000000000000000000000000000000000": "00"
+      },
+      "operations": [],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "00",
+        "0000000000000000000000000000000000000000000000000000000000000001": "ff",
+        "0000000000000000000000000000000000000000000000000000000000000002": "fe",
+        "0000000000000000000000000000000000000000000000000000000000000004": "fd",
+        "0000000000000000000000000000000000000000000000000000000000000008": "fc",
+        "0000000000000000000000000000000000000000000000000000000000000010": "fb",
+        "0000000000000000000000000000000000000000000000000000000000000020": "fa",
+        "0000000000000000000000000000000000000000000000000000000000000040": "f9",
+        "0000000000000000000000000000000000000000000000000000000000000080": "f8",
+        "0000000000000000000000000000000000000000000000000000000000000100": "f7",
+        "0000000000000000000000000000000000000000000000000000000000000200": "f6",
+        "0000000000000000000000000000000000000000000000000000000000000400": "f5",
+        "0000000000000000000000000000000000000000000000000000000000000800": "f4",
+        "0000000000000000000000000000000000000000000000000000000000001000": "f3",
+        "0000000000000000000000000000000000000000000000000000000000002000": "f2",
+        "0000000000000000000000000000000000000000000000000000000000004000": "f1",
+        "0000000000000000000000000000000000000000000000000000000000008000": "f0",
+        "0000000000000000000000000000000000000000000000000000000000010000": "ef",
+        "0000000000000000000000000000000000000000000000000000000000020000": "ee",
+        "0000000000000000000000000000000000000000000000000000000000040000": "ed",
+        "0000000000000000000000000000000000000000000000000000000000080000": "ec",
+        "0000000000000000000000000000000000000000000000000000000000100000": "eb",
+        "0000000000000000000000000000000000000000000000000000000000200000": "ea",
+        "0000000000000000000000000000000000000000000000000000000000400000": "e9",
+        "0000000000000000000000000000000000000000000000000000000000800000": "e8",
+        "0000000000000000000000000000000000000000000000000000000001000000": "e7",
+        "0000000000000000000000000000000000000000000000000000000002000000": "e6",
+        "0000000000000000000000000000000000000000000000000000000004000000": "e5",
+        "0000000000000000000000000000000000000000000000000000000008000000": "e4",
+        "0000000000000000000000000000000000000000000000000000000010000000": "e3",
+        "0000000000000000000000000000000000000000000000000000000020000000": "e2",
+        "0000000000000000000000000000000000000000000000000000000040000000": "e1",
+        "0000000000000000000000000000000000000000000000000000000080000000": "e0",
+        "0000000000000000000000000000000000000000000000000000000100000000": "df",
+        "0000000000000000000000000000000000000000000000000000000200000000": "de",
+        "0000000000000000000000000000000000000000000000000000000400000000": "dd",
+        "0000000000000000000000000000000000000000000000000000000800000000": "dc",
+        "0000000000000000000000000000000000000000000000000000001000000000": "db",
+        "0000000000000000000000000000000000000000000000000000002000000000": "da",
+        "0000000000000000000000000000000000000000000000000000004000000000": "d9",
+        "0000000000000000000000000000000000000000000000000000008000000000": "d8",
+        "0000000000000000000000000000000000000000000000000000010000000000": "d7",
+        "0000000000000000000000000000000000000000000000000000020000000000": "d6",
+        "0000000000000000000000000000000000000000000000000000040000000000": "d5",
+        "0000000000000000000000000000000000000000000000000000080000000000": "d4",
+        "0000000000000000000000000000000000000000000000000000100000000000": "d3",
+        "0000000000000000000000000000000000000000000000000000200000000000": "d2",
+        "0000000000000000000000000000000000000000000000000000400000000000": "d1",
+        "0000000000000000000000000000000000000000000000000000800000000000": "d0",
+        "0000000000000000000000000000000000000000000000000001000000000000": "cf",
+        "0000000000000000000000000000000000000000000000000002000000000000": "ce",
+        "0000000000000000000000000000000000000000000000000004000000000000": "cd",
+        "0000000000000000000000000000000000000000000000000008000000000000": "cc",
+        "0000000000000000000000000000000000000000000000000010000000000000": "cb",
+        "0000000000000000000000000000000000000000000000000020000000000000": "ca",
+        "0000000000000000000000000000000000000000000000000040000000000000": "c9",
+        "0000000000000000000000000000000000000000000000000080000000000000": "c8",
+        "0000000000000000000000000000000000000000000000000100000000000000": "c7",
+        "0000000000000000000000000000000000000000000000000200000000000000": "c6",
+        "0000000000000000000000000000000000000000000000000400000000000000": "c5",
+        "0000000000000000000000000000000000000000000000000800000000000000": "c4",
+        "0000000000000000000000000000000000000000000000001000000000000000": "c3",
+        "0000000000000000000000000000000000000000000000002000000000000000": "c2",
+        "0000000000000000000000000000000000000000000000004000000000000000": "c1",
+        "0000000000000000000000000000000000000000000000008000000000000000": "c0",
+        "0000000000000000000000000000000000000000000000010000000000000000": "bf",
+        "0000000000000000000000000000000000000000000000020000000000000000": "be",
+        "0000000000000000000000000000000000000000000000040000000000000000": "bd",
+        "0000000000000000000000000000000000000000000000080000000000000000": "bc",
+        "0000000000000000000000000000000000000000000000100000000000000000": "bb",
+        "0000000000000000000000000000000000000000000000200000000000000000": "ba",
+        "0000000000000000000000000000000000000000000000400000000000000000": "b9",
+        "0000000000000000000000000000000000000000000000800000000000000000": "b8",
+        "0000000000000000000000000000000000000000000001000000000000000000": "b7",
+        "0000000000000000000000000000000000000000000002000000000000000000": "b6",
+        "0000000000000000000000000000000000000000000004000000000000000000": "b5",
+        "0000000000000000000000000000000000000000000008000000000000000000": "b4",
+        "0000000000000000000000000000000000000000000010000000000000000000": "b3",
+        "0000000000000000000000000000000000000000000020000000000000000000": "b2",
+        "0000000000000000000000000000000000000000000040000000000000000000": "b1",
+        "0000000000000000000000000000000000000000000080000000000000000000": "b0",
+        "0000000000000000000000000000000000000000000100000000000000000000": "af",
+        "0000000000000000000000000000000000000000000200000000000000000000": "ae",
+        "0000000000000000000000000000000000000000000400000000000000000000": "ad",
+        "0000000000000000000000000000000000000000000800000000000000000000": "ac",
+        "0000000000000000000000000000000000000000001000000000000000000000": "ab",
+        "0000000000000000000000000000000000000000002000000000000000000000": "aa",
+        "0000000000000000000000000000000000000000004000000000000000000000": "a9",
+        "0000000000000000000000000000000000000000008000000000000000000000": "a8",
+        "0000000000000000000000000000000000000000010000000000000000000000": "a7",
+        "0000000000000000000000000000000000000000020000000000000000000000": "a6",
+        "0000000000000000000000000000000000000000040000000000000000000000": "a5",
+        "0000000000000000000000000000000000000000080000000000000000000000": "a4",
+        "0000000000000000000000000000000000000000100000000000000000000000": "a3",
+        "0000000000000000000000000000000000000000200000000000000000000000": "a2",
+        "0000000000000000000000000000000000000000400000000000000000000000": "a1",
+        "0000000000000000000000000000000000000000800000000000000000000000": "a0",
+        "0000000000000000000000000000000000000001000000000000000000000000": "9f",
+        "0000000000000000000000000000000000000002000000000000000000000000": "9e",
+        "0000000000000000000000000000000000000004000000000000000000000000": "9d",
+        "0000000000000000000000000000000000000008000000000000000000000000": "9c",
+        "0000000000000000000000000000000000000010000000000000000000000000": "9b",
+        "0000000000000000000000000000000000000020000000000000000000000000": "9a",
+        "0000000000000000000000000000000000000040000000000000000000000000": "99",
+        "0000000000000000000000000000000000000080000000000000000000000000": "98",
+        "0000000000000000000000000000000000000100000000000000000000000000": "97",
+        "0000000000000000000000000000000000000200000000000000000000000000": "96",
+        "0000000000000000000000000000000000000400000000000000000000000000": "95",
+        "0000000000000000000000000000000000000800000000000000000000000000": "94",
+        "0000000000000000000000000000000000001000000000000000000000000000": "93",
+        "0000000000000000000000000000000000002000000000000000000000000000": "92",
+        "0000000000000000000000000000000000004000000000000000000000000000": "91",
+        "0000000000000000000000000000000000008000000000000000000000000000": "90",
+        "0000000000000000000000000000000000010000000000000000000000000000": "8f",
+        "0000000000000000000000000000000000020000000000000000000000000000": "8e",
+        "0000000000000000000000000000000000040000000000000000000000000000": "8d",
+        "0000000000000000000000000000000000080000000000000000000000000000": "8c",
+        "0000000000000000000000000000000000100000000000000000000000000000": "8b",
+        "0000000000000000000000000000000000200000000000000000000000000000": "8a",
+        "0000000000000000000000000000000000400000000000000000000000000000": "89",
+        "0000000000000000000000000000000000800000000000000000000000000000": "88",
+        "0000000000000000000000000000000001000000000000000000000000000000": "87",
+        "0000000000000000000000000000000002000000000000000000000000000000": "86",
+        "0000000000000000000000000000000004000000000000000000000000000000": "85",
+        "0000000000000000000000000000000008000000000000000000000000000000": "84",
+        "0000000000000000000000000000000010000000000000000000000000000000": "83",
+        "0000000000000000000000000000000020000000000000000000000000000000": "82",
+        "0000000000000000000000000000000040000000000000000000000000000000": "81",
+        "0000000000000000000000000000000080000000000000000000000000000000": "80",
+        "0000000000000000000000000000000100000000000000000000000000000000": "7f",
+        "0000000000000000000000000000000200000000000000000000000000000000": "7e",
+        "0000000000000000000000000000000400000000000000000000000000000000": "7d",
+        "0000000000000000000000000000000800000000000000000000000000000000": "7c",
+        "0000000000000000000000000000001000000000000000000000000000000000": "7b",
+        "0000000000000000000000000000002000000000000000000000000000000000": "7a",
+        "0000000000000000000000000000004000000000000000000000000000000000": "79",
+        "0000000000000000000000000000008000000000000000000000000000000000": "78",
+        "0000000000000000000000000000010000000000000000000000000000000000": "77",
+        "0000000000000000000000000000020000000000000000000000000000000000": "76",
+        "0000000000000000000000000000040000000000000000000000000000000000": "75",
+        "0000000000000000000000000000080000000000000000000000000000000000": "74",
+        "0000000000000000000000000000100000000000000000000000000000000000": "73",
+        "0000000000000000000000000000200000000000000000000000000000000000": "72",
+        "0000000000000000000000000000400000000000000000000000000000000000": "71",
+        "0000000000000000000000000000800000000000000000000000000000000000": "70",
+        "0000000000000000000000000001000000000000000000000000000000000000": "6f",
+        "0000000000000000000000000002000000000000000000000000000000000000": "6e",
+        "0000000000000000000000000004000000000000000000000000000000000000": "6d",
+        "0000000000000000000000000008000000000000000000000000000000000000": "6c",
+        "0000000000000000000000000010000000000000000000000000000000000000": "6b",
+        "0000000000000000000000000020000000000000000000000000000000000000": "6a",
+        "0000000000000000000000000040000000000000000000000000000000000000": "69",
+        "0000000000000000000000000080000000000000000000000000000000000000": "68",
+        "0000000000000000000000000100000000000000000000000000000000000000": "67",
+        "0000000000000000000000000200000000000000000000000000000000000000": "66",
+        "0000000000000000000000000400000000000000000000000000000000000000": "65",
+        "0000000000000000000000000800000000000000000000000000000000000000": "64",
+        "0000000000000000000000001000000000000000000000000000000000000000": "63",
+        "0000000000000000000000002000000000000000000000000000000000000000": "62",
+        "0000000000000000000000004000000000000000000000000000000000000000": "61",
+        "0000000000000000000000008000000000000000000000000000000000000000": "60",
+        "0000000000000000000000010000000000000000000000000000000000000000": "5f",
+        "0000000000000000000000020000000000000000000000000000000000000000": "5e",
+        "0000000000000000000000040000000000000000000000000000000000000000": "5d",
+        "0000000000000000000000080000000000000000000000000000000000000000": "5c",
+        "0000000000000000000000100000000000000000000000000000000000000000": "5b",
+        "0000000000000000000000200000000000000000000000000000000000000000": "5a",
+        "0000000000000000000000400000000000000000000000000000000000000000": "59",
+        "0000000000000000000000800000000000000000000000000000000000000000": "58",
+        "0000000000000000000001000000000000000000000000000000000000000000": "57",
+        "0000000000000000000002000000000000000000000000000000000000000000": "56",
+        "0000000000000000000004000000000000000000000000000000000000000000": "55",
+        "0000000000000000000008000000000000000000000000000000000000000000": "54",
+        "0000000000000000000010000000000000000000000000000000000000000000": "53",
+        "0000000000000000000020000000000000000000000000000000000000000000": "52",
+        "0000000000000000000040000000000000000000000000000000000000000000": "51",
+        "0000000000000000000080000000000000000000000000000000000000000000": "50",
+        "0000000000000000000100000000000000000000000000000000000000000000": "4f",
+        "0000000000000000000200000000000000000000000000000000000000000000": "4e",
+        "0000000000000000000400000000000000000000000000000000000000000000": "4d",
+        "0000000000000000000800000000000000000000000000000000000000000000": "4c",
+        "0000000000000000001000000000000000000000000000000000000000000000": "4b",
+        "0000000000000000002000000000000000000000000000000000000000000000": "4a",
+        "0000000000000000004000000000000000000000000000000000000000000000": "49",
+        "0000000000000000008000000000000000000000000000000000000000000000": "48",
+        "0000000000000000010000000000000000000000000000000000000000000000": "47",
+        "0000000000000000020000000000000000000000000000000000000000000000": "46",
+        "0000000000000000040000000000000000000000000000000000000000000000": "45",
+        "0000000000000000080000000000000000000000000000000000000000000000": "44",
+        "0000000000000000100000000000000000000000000000000000000000000000": "43",
+        "0000000000000000200000000000000000000000000000000000000000000000": "42",
+        "0000000000000000400000000000000000000000000000000000000000000000": "41",
+        "0000000000000000800000000000000000000000000000000000000000000000": "40",
+        "0000000000000001000000000000000000000000000000000000000000000000": "3f",
+        "0000000000000002000000000000000000000000000000000000000000000000": "3e",
+        "0000000000000004000000000000000000000000000000000000000000000000": "3d",
+        "0000000000000008000000000000000000000000000000000000000000000000": "3c",
+        "0000000000000010000000000000000000000000000000000000000000000000": "3b",
+        "0000000000000020000000000000000000000000000000000000000000000000": "3a",
+        "0000000000000040000000000000000000000000000000000000000000000000": "39",
+        "0000000000000080000000000000000000000000000000000000000000000000": "38",
+        "0000000000000100000000000000000000000000000000000000000000000000": "37",
+        "0000000000000200000000000000000000000000000000000000000000000000": "36",
+        "0000000000000400000000000000000000000000000000000000000000000000": "35",
+        "0000000000000800000000000000000000000000000000000000000000000000": "34",
+        "0000000000001000000000000000000000000000000000000000000000000000": "33",
+        "0000000000002000000000000000000000000000000000000000000000000000": "32",
+        "0000000000004000000000000000000000000000000000000000000000000000": "31",
+        "0000000000008000000000000000000000000000000000000000000000000000": "30",
+        "0000000000010000000000000000000000000000000000000000000000000000": "2f",
+        "0000000000020000000000000000000000000000000000000000000000000000": "2e",
+        "0000000000040000000000000000000000000000000000000000000000000000": "2d",
+        "0000000000080000000000000000000000000000000000000000000000000000": "2c",
+        "0000000000100000000000000000000000000000000000000000000000000000": "2b",
+        "0000000000200000000000000000000000000000000000000000000000000000": "2a",
+        "0000000000400000000000000000000000000000000000000000000000000000": "29",
+        "0000000000800000000000000000000000000000000000000000000000000000": "28",
+        "0000000001000000000000000000000000000000000000000000000000000000": "27",
+        "0000000002000000000000000000000000000000000000000000000000000000": "26",
+        "0000000004000000000000000000000000000000000000000000000000000000": "25",
+        "0000000008000000000000000000000000000000000000000000000000000000": "24",
+        "0000000010000000000000000000000000000000000000000000000000000000": "23",
+        "0000000020000000000000000000000000000000000000000000000000000000": "22",
+        "0000000040000000000000000000000000000000000000000000000000000000": "21",
+        "0000000080000000000000000000000000000000000000000000000000000000": "20",
+        "0000000100000000000000000000000000000000000000000000000000000000": "1f",
+        "0000000200000000000000000000000000000000000000000000000000000000": "1e",
+        "0000000400000000000000000000000000000000000000000000000000000000": "1d",
+        "0000000800000000000000000000000000000000000000000000000000000000": "1c",
+        "0000001000000000000000000000000000000000000000000000000000000000": "1b",
+        "0000002000000000000000000000000000000000000000000000000000000000": "1a",
+        "0000004000000000000000000000000000000000000000000000000000000000": "19",
+        "0000008000000000000000000000000000000000000000000000000000000000": "18",
+        "0000010000000000000000000000000000000000000000000000000000000000": "17",
+        "0000020000000000000000000000000000000000000000000000000000000000": "16",
+        "0000040000000000000000000000000000000000000000000000000000000000": "15",
+        "0000080000000000000000000000000000000000000000000000000000000000": "14",
+        "0000100000000000000000000000000000000000000000000000000000000000": "13",
+        "0000200000000000000000000000000000000000000000000000000000000000": "12",
+        "0000400000000000000000000000000000000000000000000000000000000000": "11",
+        "0000800000000000000000000000000000000000000000000000000000000000": "10",
+        "0001000000000000000000000000000000000000000000000000000000000000": "0f",
+        "0002000000000000000000000000000000000000000000000000000000000000": "0e",
+        "0004000000000000000000000000000000000000000000000000000000000000": "0d",
+        "0008000000000000000000000000000000000000000000000000000000000000": "0c",
+        "0010000000000000000000000000000000000000000000000000000000000000": "0b",
+        "0020000000000000000000000000000000000000000000000000000000000000": "0a",
+        "0040000000000000000000000000000000000000000000000000000000000000": "09",
+        "0080000000000000000000000000000000000000000000000000000000000000": "08",
+        "0100000000000000000000000000000000000000000000000000000000000000": "07",
+        "0200000000000000000000000000000000000000000000000000000000000000": "06",
+        "0400000000000000000000000000000000000000000000000000000000000000": "05",
+        "0800000000000000000000000000000000000000000000000000000000000000": "04",
+        "1000000000000000000000000000000000000000000000000000000000000000": "03",
+        "2000000000000000000000000000000000000000000000000000000000000000": "02",
+        "4000000000000000000000000000000000000000000000000000000000000000": "01",
+        "8000000000000000000000000000000000000000000000000000000000000000": "00"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "c11701965ba8b675bad2326d652f0f2f7db7dc8fcc22ed0518ed34d483f72b5a",
+        "0000000000000000000000000000000000000000000000000000000000000001": "03ce1b9a528e6b495f00ef7a2a4cff83330c818c2b912ac8711c95a5956753cf",
+        "0000000000000000000000000000000000000000000000000000000000000002": "cbc1c504ec196d1188fea42b8881c5cc25640b5eba52cb358db615dd5b71be2d",
+        "0000000000000000000000000000000000000000000000000000000000000004": "676df290840e36fab80676f4f1210c4afaa2789de53ea4576ebb4dee16fece73",
+        "0000000000000000000000000000000000000000000000000000000000000008": "7f1c40b1e7febd19d16d321ab8d1a09f0047d34dee3361054938b25b9a466434",
+        "0000000000000000000000000000000000000000000000000000000000000010": "793ddefae75114c9fcd16973504deb105b6168c2f2f601abadb0ff9f5317795d",
+        "0000000000000000000000000000000000000000000000000000000000000020": "7d40215ba460529476e3aa7c3b0fdee910a0f68cc0c3a575204084223e39efa2",
+        "0000000000000000000000000000000000000000000000000000000000000040": "67d10ebd73ea77d825609ead74a032119ab58700b0515c9db75347ced92366c6",
+        "0000000000000000000000000000000000000000000000000000000000000080": "603f625679302019a56a8bf347e37e1a1be318d6aa006923f25d35b0fd42bd7e",
+        "0000000000000000000000000000000000000000000000000000000000000100": "de2d362cc2da8dcb6910ad274fd1491d7546eb7a04e7b7375d73bcbf39169f4a",
+        "0000000000000000000000000000000000000000000000000000000000000200": "29e9936109e64e57b9c23dc9cd5a74101be4b0a016d51c614e60ba4a59c6370f",
+        "0000000000000000000000000000000000000000000000000000000000000400": "f7471fe009404102ea40efa9fc6fd6d3758c46c363945773bac320cc1f01a973",
+        "0000000000000000000000000000000000000000000000000000000000000800": "fa90b1628c35adf39e491b432607ea247b39c7fe0cd44c1596d6a18cb879e5f1",
+        "0000000000000000000000000000000000000000000000000000000000001000": "548745f316097993c0718c22f99b75bd9a99063aec0b186a269aba3e260e1b79",
+        "0000000000000000000000000000000000000000000000000000000000002000": "9a077fd1fe768f7fad4f4e3dfae6535c95405a346eb44067f2188ff4805432ba",
+        "0000000000000000000000000000000000000000000000000000000000004000": "7dbb07a5b6d2d54f02eed864c9c9e1bf7fe6dbbdb05d15721c22b0e320d46e71",
+        "0000000000000000000000000000000000000000000000000000000000008000": "e648ac91134866c7fe90cdbb704fa7e1279edb25ea2765e396385ee2e4f6429d",
+        "0000000000000000000000000000000000000000000000000000000000010000": "2e1a01ae0f458616a2ddce31db9d376e734a1706f28aeb6cd9f02c94a70008c0",
+        "0000000000000000000000000000000000000000000000000000000000020000": "490152e59ac9a167b3ac856a85ddb43e8ac09a6ca0401d3cfd7204444922d3aa",
+        "0000000000000000000000000000000000000000000000000000000000040000": "353ec91eb0e1859938191100cdfc7ac5a97338b887ac9a256d3dd05732025c10",
+        "0000000000000000000000000000000000000000000000000000000000080000": "adf9e3d29fe44da4d15ee71b19d28cf0bdbc8fd8d9b8b548d3512d8eaf7b0640",
+        "0000000000000000000000000000000000000000000000000000000000100000": "1ffe667ac67f8bac40021b6fa289f04ff275e62cbbe6ac2c3668f8ccfd0e3cda",
+        "0000000000000000000000000000000000000000000000000000000000200000": "97a5073dec2255a94093d7f98ec8e042acf12db516758819bfd760645b5f601c",
+        "0000000000000000000000000000000000000000000000000000000000400000": "dd420651464ee176704b2e9a7f4d7653dd7703e0cf979c30b11759f2587b5a82",
+        "0000000000000000000000000000000000000000000000000000000000800000": "15296edfb5d1a1ef26b21a4b8e46b45bd18a4550b2e0a7443881328b2f411b3e",
+        "0000000000000000000000000000000000000000000000000000000001000000": "7edf02c85040ba527f4cc71f3594ef922981b8273225d867b88d7ecf0fe43511",
+        "0000000000000000000000000000000000000000000000000000000002000000": "f66cbb65141f50e55ecc5df5cd7d9951586b48ef2b732c5bf439eeb2d9e4035c",
+        "0000000000000000000000000000000000000000000000000000000004000000": "859d4d6dc8c77f2be5a28eb2ab02534f4f97667ea96bbd334021e8c801214e50",
+        "0000000000000000000000000000000000000000000000000000000008000000": "7e27192b907121fe878b681d394a9ca07aeaa35ccc0aaccd4413af3e8d955378",
+        "0000000000000000000000000000000000000000000000000000000010000000": "a37fd9431a136f51bbcc32c4cc6495991e357d212171a2431365c955931c51e4",
+        "0000000000000000000000000000000000000000000000000000000020000000": "3b6d6a0d6970eae07e7bcbee46ae55f7ac1b4c036e4781e563db8cd5421b9383",
+        "0000000000000000000000000000000000000000000000000000000040000000": "e17d7a37269d6f6a887e90cfe40f52d712ee649d6b7ea042330f6d113bd36703",
+        "0000000000000000000000000000000000000000000000000000000080000000": "645ef93f2f0ea4ccdac86be759f6343c6ce0a5a8ea55ab50e6bca5755f5dbf05",
+        "0000000000000000000000000000000000000000000000000000000100000000": "52b041c3951373c74207f5929084c99a81ac6dd12e3de1126f18a60af84b8648",
+        "0000000000000000000000000000000000000000000000000000000200000000": "166ffd21156ba26263f0faaf2e1b19554c958ffa7c082ae92b9740cd0f00210e",
+        "0000000000000000000000000000000000000000000000000000000400000000": "70b5cd799e6f12b65d5badd9a85a927ae2d6d933864ddb745350914cdadfd951",
+        "0000000000000000000000000000000000000000000000000000000800000000": "3adefa3fc8afb2143d7c20668b342994de77be409e9e53c1bc08e57a199e7210",
+        "0000000000000000000000000000000000000000000000000000001000000000": "80a7f8429a0f90a253544167a4e73ac2c28fe691a22394492a269186d0215232",
+        "0000000000000000000000000000000000000000000000000000002000000000": "8c4eac978d722cab0e810a531cf2052dd50f7b6f955a2555f26e0ccf6a3d016c",
+        "0000000000000000000000000000000000000000000000000000004000000000": "bb4007bc05249a2126fd23130f9ef126ef1fedbc6bed71e0e92caad0fbbca757",
+        "0000000000000000000000000000000000000000000000000000008000000000": "d60f887e378da907f9ea9232e412bcb1e596e35f23e6b5451f74afdb6244e405",
+        "0000000000000000000000000000000000000000000000000000010000000000": "38fe1f3b363663c0c0f96c51da6aed30b6545e53d162e651b8ce534bf4f8967e",
+        "0000000000000000000000000000000000000000000000000000020000000000": "28790813d83393e744e09ab1f32e2a90c438d903294a9b0a0c8be88d72a522e8",
+        "0000000000000000000000000000000000000000000000000000040000000000": "3e4e8add53f6bcf3ab202119d734c9abc68256a3c66403d672376da6561e5036",
+        "0000000000000000000000000000000000000000000000000000080000000000": "3565d8287caffa1a97449678572aa21d69fe3d5486241202a22f61a3bf10ed49",
+        "0000000000000000000000000000000000000000000000000000100000000000": "9d5abed32dadd15cfa73c741732a0ef64f06a0b011b5a0df35cb9eaaa127e357",
+        "0000000000000000000000000000000000000000000000000000200000000000": "225b9bcffec4d01b3fd0c425758fe8000abf97dd8258e627d05625c3a99d1cd2",
+        "0000000000000000000000000000000000000000000000000000400000000000": "f6ec71da6dc74d671be5e5b794bf3044c19b8aa6e4e0432c55acfae481971039",
+        "0000000000000000000000000000000000000000000000000000800000000000": "e67ee283fd8944cc49c24e8d48f2374c570c4ef3fb3e6775a4a782fc554188a8",
+        "0000000000000000000000000000000000000000000000000001000000000000": "a4d9350c51a415a250e2bcf98265ca8ce5557fd2faa286e085010e609b8ad8ff",
+        "0000000000000000000000000000000000000000000000000002000000000000": "963a8e3085ddd26ef56d0501904385051c7407d07a572ca4e7b037541e5f418a",
+        "0000000000000000000000000000000000000000000000000004000000000000": "05ca941967e40b8c510f57abc35c07b1fe2de2162f41e43d91ab7e254f68054d",
+        "0000000000000000000000000000000000000000000000000008000000000000": "c7690462fad34c3448002379fd193c15be9c8b5468d62254ad995b21af5bc0c1",
+        "0000000000000000000000000000000000000000000000000010000000000000": "d9b50a4ecdd376cb2dcdd656626b3fcf5b7bce945e0b641c866e670ead2f971b",
+        "0000000000000000000000000000000000000000000000000020000000000000": "2475a82e01d2c2969eebe692ba2be47d51153d688fb450a37ab8902f3242f644",
+        "0000000000000000000000000000000000000000000000000040000000000000": "30023f6575fbbcbe2b2ad8d1a2ab95558ce73a4b9ab5a4e210ccd6124209f283",
+        "0000000000000000000000000000000000000000000000000080000000000000": "abddcb5003000e07928ca7ba43fda9e32d618a939f73aacc4c36636564f01110",
+        "0000000000000000000000000000000000000000000000000100000000000000": "bd1a2741799cb176acf46f5d44a900ffe3dc8627f7646dcc0fb3bd05b71e8412",
+        "0000000000000000000000000000000000000000000000000200000000000000": "778949f4d258594561d51b6211ee0018731c219c3dba5af53da097150262f775",
+        "0000000000000000000000000000000000000000000000000400000000000000": "499851cf564f0bb492d807dfa312f47b853249771fde4f1a84bc6272a781a7b8",
+        "0000000000000000000000000000000000000000000000000800000000000000": "d768ad2dd005b5d182b1a18c2122257ea105e5d1aa4dc6502007b6eab5394e1e",
+        "0000000000000000000000000000000000000000000000001000000000000000": "3674aa502f303b0abe452fd784a10fbe9bcde9f42a05e8c3f736fc74d493f78a",
+        "0000000000000000000000000000000000000000000000002000000000000000": "172d53693dde2efcc5b53050b3b218de9cb01e6aa3f361c78b6a37b9ee92c862",
+        "0000000000000000000000000000000000000000000000004000000000000000": "dcb5e26926240e23a433be69bf729829eb8563c19f5029274f560a39f9aada1c",
+        "0000000000000000000000000000000000000000000000008000000000000000": "9a1648621a1edfc9f91838adeb46e2ad127e581fc6bcdc7866f86cda4d8897d3",
+        "0000000000000000000000000000000000000000000000010000000000000000": "9b05db2e3002252f1477eeba6659d94750a3bed9c2fe62aada642bb820c49ff2",
+        "0000000000000000000000000000000000000000000000020000000000000000": "b261d7375fa315d1703e4d51efb68e7b55982ed9c8439921e2fba7b38f8158ba",
+        "0000000000000000000000000000000000000000000000040000000000000000": "1d97544df3720cdde58102044132923bb3b3f37d0bf97476523b4778918a7e19",
+        "0000000000000000000000000000000000000000000000080000000000000000": "ffa2ca31e84b036fdb7cacb4bc8921be14c9d59acd76e9bcb917475f6a4be391",
+        "0000000000000000000000000000000000000000000000100000000000000000": "5ab20235003f465109ba4239367491bd06e278822e2dd94ab0b40dc99ed99eab",
+        "0000000000000000000000000000000000000000000000200000000000000000": "cd001b7407f0f1b680857e370eaa98d5634072297bc0303e6096a45d9f3e2884",
+        "0000000000000000000000000000000000000000000000400000000000000000": "fe5b68b975d7ba4a1f3bde53a1ce044abd2213af92a3185a760cf914627f468d",
+        "0000000000000000000000000000000000000000000000800000000000000000": "55ab2f8f19c1f810dc2137e02e7e5367d365be96f07d1eca85f1b53ce4080a69",
+        "0000000000000000000000000000000000000000000001000000000000000000": "76a2551612e02e5748153bfcbb32591b84b56bd21fff9af9c53b539d8a5e3581",
+        "0000000000000000000000000000000000000000000002000000000000000000": "5b73c90670574a8234828d1915d49b52b4a387542539bc699db146c3f7fc8aa7",
+        "0000000000000000000000000000000000000000000004000000000000000000": "381644ec75b89dd5fa6b3584cd959d5f9393865791e93a77b50586b3d1d8ea45",
+        "0000000000000000000000000000000000000000000008000000000000000000": "27306d65725bf5d1840e56ed3d59f787a0b3b8aaeab0156fd988a380acd1aa23",
+        "0000000000000000000000000000000000000000000010000000000000000000": "1b4c1850bb4516d1fccc5b41844701f2f573ee68d56f833b5e9223f5deb09fc2",
+        "0000000000000000000000000000000000000000000020000000000000000000": "8292cb8128fbe86c13dbc78e89fac76acba4efc4c204279b8ea64681d5b7d405",
+        "0000000000000000000000000000000000000000000040000000000000000000": "289b06d2a4ff8dd6563aacad151f0bdbf2f4747475453a78afbcf101d01ca909",
+        "0000000000000000000000000000000000000000000080000000000000000000": "da3815516b132ce8eb1a514dc991eedb473412efd1231428c0ca22ea8ce05d9e",
+        "0000000000000000000000000000000000000000000100000000000000000000": "8b4876c7711317b1d7aeb10c701438bbbde8cd54d57abf4dae937634fca1ea4f",
+        "0000000000000000000000000000000000000000000200000000000000000000": "ad9b79225cb2c50ba6f563faefe29742d54a9d4d0e10c4279062ff027c2848d6",
+        "0000000000000000000000000000000000000000000400000000000000000000": "b09458bc6ab533ae42f7a4e2b1d912e216c9d38163fabba893cbb0ff9d727828",
+        "0000000000000000000000000000000000000000000800000000000000000000": "ddd958706e3c7800bfd4689d0faaf113cb79112d68da5f837f7897901a9017e6",
+        "0000000000000000000000000000000000000000001000000000000000000000": "dce6e1606d0317ffb636010ab2cab11b27874549b1cc5b17d48057b753e7c856",
+        "0000000000000000000000000000000000000000002000000000000000000000": "19a6bdc79a14f9dd59cd5696385fc7a88e7eee0faf588ba1768243f63e25f602",
+        "0000000000000000000000000000000000000000004000000000000000000000": "51037bd5280e3508e1c9b7aeb9594935ea1ca0b474ce540d1732b297c937c21a",
+        "0000000000000000000000000000000000000000008000000000000000000000": "687b0362be14df9cd5346c01f69e687e25f832eaddf86b24125eabac725316d8",
+        "0000000000000000000000000000000000000000010000000000000000000000": "195b4c6d79deb5274e0f406ae2212599b054ad63c76f0578bf36129536649b40",
+        "0000000000000000000000000000000000000000020000000000000000000000": "b12be1dd2b051d4d7f9ec2d757d23b2fcf6389025c3eab83d9b901eb71f0c3fa",
+        "0000000000000000000000000000000000000000040000000000000000000000": "99ac261e8fbfd9c6c8af256c49e72d59222abb1ef949ad9a5d8ed67dbaa67d99",
+        "0000000000000000000000000000000000000000080000000000000000000000": "7052b0f44200e9351efe0d4dd545bee69b8c40622c75c05c2132776fa096a146",
+        "0000000000000000000000000000000000000000100000000000000000000000": "3044867db6d44e3f4f4f86f4875b65e42caab9db3fe8c4e973858c2e9c9183ec",
+        "0000000000000000000000000000000000000000200000000000000000000000": "197f61ff0b90ba54d827da1ea07270ee2299e514ece75db45bc1061531b7f70f",
+        "0000000000000000000000000000000000000000400000000000000000000000": "29b6b0e752302e5be8d991bc52ebac20fa3cd50f5930de7b0501ae899b264589",
+        "0000000000000000000000000000000000000000800000000000000000000000": "e56ce0aa36c4a33208cb79ef20caba93d843958a381733719bfbfa7ffb695c63",
+        "0000000000000000000000000000000000000001000000000000000000000000": "0fd57ed146eecb2ab8c6d97d4b7eb6f658c5c06169861a6a21d3ee5a85bb8de1",
+        "0000000000000000000000000000000000000002000000000000000000000000": "5e1a58b3b774cffc0c5096962f9829081522cc477f2b8214aa227a70e6884988",
+        "0000000000000000000000000000000000000004000000000000000000000000": "3717bba1d988f5bc1e959693d6eb1accaf62c7533d567daed7b3aaf54edb5da4",
+        "0000000000000000000000000000000000000008000000000000000000000000": "faba92283d03eb0920ded5eddcdedd3b5f1da410026042490b929f4b10bdc880",
+        "0000000000000000000000000000000000000010000000000000000000000000": "e044c4ee06deeb3d7f6b4837158534057dcfe421ad98fc123de976674dfd3303",
+        "0000000000000000000000000000000000000020000000000000000000000000": "306b06ebd17cdb5189f084ea1785c98eda6663f0eaf3d5bb132abfc860218e0b",
+        "0000000000000000000000000000000000000040000000000000000000000000": "654b71f2e3ddb72d7a14b3b0ac0635232e74fe540440feb2fc32d14e244a8c24",
+        "0000000000000000000000000000000000000080000000000000000000000000": "a76f0afeefbf262d71536de8d007415867e6f70f0af74add8b3e19a4ae2b7090",
+        "0000000000000000000000000000000000000100000000000000000000000000": "0bd8cb83a916718a16da0343ebe083de255cbbb8fcf7f0fa7226e46ace4ebbdb",
+        "0000000000000000000000000000000000000200000000000000000000000000": "d4ff2da88a029ee1e306c9a1617c0a88982a092266bfcf0842e8dd2e922c3b86",
+        "0000000000000000000000000000000000000400000000000000000000000000": "c7569003aa878fe5bb7224bb17c45e22e99217e3abab214ae882f0788cd6c9d8",
+        "0000000000000000000000000000000000000800000000000000000000000000": "d7e05ef9d06639e8225a75c21ba7d65fb8301a3ab2b75e303aefbe505d65806a",
+        "0000000000000000000000000000000000001000000000000000000000000000": "1e7082cfeb2293c93790a56ca2945331bf9d5e5a64cefb67b7ff2f7d7f13e2b6",
+        "0000000000000000000000000000000000002000000000000000000000000000": "e34ae9efcc7b73834fa7b5fd5c90c38ef6bb840dbadf2d8c661049f3a9ce5e15",
+        "0000000000000000000000000000000000004000000000000000000000000000": "354a1dcabc1bbc2d2821398e85b0c2c69d204df5b43b2e63df762c61ae278032",
+        "0000000000000000000000000000000000008000000000000000000000000000": "d51d67d8a6ed8cfa80da6d1bfc28f802a8d92fa321c978d96a271743a014afda",
+        "0000000000000000000000000000000000010000000000000000000000000000": "be80dc130e0bae7a757dc71ff705284b8bb24a9274a84df839ea9a925be01489",
+        "0000000000000000000000000000000000020000000000000000000000000000": "29da0401ea161b8a1965a4e6b7c877c9533d381121cb4a3ae640ac50a49ceacf",
+        "0000000000000000000000000000000000040000000000000000000000000000": "35771fd58f4f573d322c646e13a912db9e5bd2a2cd9adc35877fefbec06e41f6",
+        "0000000000000000000000000000000000080000000000000000000000000000": "da16eb73b05e41fe6b9c507ad70df225fb8faf83313273a9a0a913880bdfd13a",
+        "0000000000000000000000000000000000100000000000000000000000000000": "21b152bee0d85cc279c7cd19d9a6cfc0ef51ce3af59ddf4b2231d3903d80ddff",
+        "0000000000000000000000000000000000200000000000000000000000000000": "289026dcb00a3a3209597e5577dbbb1b2ac93c809660e8e2b261bae03d279fb9",
+        "0000000000000000000000000000000000400000000000000000000000000000": "236170be7ec043ebfc616d7ae1ddf5d1d184fe72a7359e4d7d41f878ea31c11b",
+        "0000000000000000000000000000000000800000000000000000000000000000": "dfb95cc91fea712ba4c81a41a830dee17fa868935d7545d24f1dcb65d98504bc",
+        "0000000000000000000000000000000001000000000000000000000000000000": "0432a00da480307d622ca21061a90232da89474c69080606d087bb39bd9c7409",
+        "0000000000000000000000000000000002000000000000000000000000000000": "c4e224ec5cb43027678a9d51000d06a452dd4e4ad2d49fc4c9f4ef10cbcdafe0",
+        "0000000000000000000000000000000004000000000000000000000000000000": "41a4fcbd7dfa342a4ce49b40e95fcd009099858fab068b7250f7052f3f0d92d4",
+        "0000000000000000000000000000000008000000000000000000000000000000": "f0f1db39c3f9f543f40565d720a2f80e761e188ae91bfc3ae34e571be5492b75",
+        "0000000000000000000000000000000010000000000000000000000000000000": "b80ac396c28e375c548830f2980283f41579a41ca8450083605cf41f9b9737ed",
+        "0000000000000000000000000000000020000000000000000000000000000000": "d32c04548df15450554326c4ef73ee3e1fcd49dbbf7eab73c562a5e1ccd7b3b2",
+        "0000000000000000000000000000000040000000000000000000000000000000": "5b6d6a88a67496aedccb2dd92b0995568aa4b02fd9ebab7de37ef4f9e079a605",
+        "0000000000000000000000000000000080000000000000000000000000000000": "4a725e563fa312d41765dd50d9405eba3ed850099637f10ca247b5cb1ecdafc3",
+        "0000000000000000000000000000000100000000000000000000000000000000": "48123c406b474a52ae261bfe6069558f2d79febac3bd1d6a31b694650866f661",
+        "0000000000000000000000000000000200000000000000000000000000000000": "4e5c28e630b4a8997b0609e07096bdda09f0274f9026ac17704da0db9138416c",
+        "0000000000000000000000000000000400000000000000000000000000000000": "3e0cdc2e546174aa9d86d0e8eea24c40154492b05c498e6dc48f2d2c1ab4cd77",
+        "0000000000000000000000000000000800000000000000000000000000000000": "295287da38c52e9df28cfcbef69f4bc86895b5683d021113ec04a15d452aea4e",
+        "0000000000000000000000000000001000000000000000000000000000000000": "73b47d0ed5e1fb33d5fe04e79c6bbbf0f1d9125b0fa335ccacd9c37766856222",
+        "0000000000000000000000000000002000000000000000000000000000000000": "aa5efb60817ab7079c95f478773a7597346221763ec83cbad3c1d20a906d3895",
+        "0000000000000000000000000000004000000000000000000000000000000000": "051df602c8bdb5662170372cf00b609bd333f500006997c83e0016d6984cbfbf",
+        "0000000000000000000000000000008000000000000000000000000000000000": "ac833dd484fe0aaa289d2c75997c361276ba9fd9cba97a3470f4af9f9b59e103",
+        "0000000000000000000000000000010000000000000000000000000000000000": "b40b654fd2cefea25287cb7362c1604fc303f2d04c4cebf3b208418be83f03ba",
+        "0000000000000000000000000000020000000000000000000000000000000000": "a36e80ea8e154c32339878e35d9ff4ce9a13cc039f2e97ba64f9fbbcae3ed658",
+        "0000000000000000000000000000040000000000000000000000000000000000": "1ba30ba9f8c6a4315e7f52234c5f130525ddd413f94df75cc86e6d27b072020c",
+        "0000000000000000000000000000080000000000000000000000000000000000": "c9a9fdab345437097f4eb17c59863b4694f76484d0af2e3067c33c85c3f1005c",
+        "0000000000000000000000000000100000000000000000000000000000000000": "7f682243fe924724197c08d861ae19f2408640c306188856bb480536ea197965",
+        "0000000000000000000000000000200000000000000000000000000000000000": "d5462a83e218b64c570483a4a662af8d877442e981f87ca0501fb3bee2e90d93",
+        "0000000000000000000000000000400000000000000000000000000000000000": "491ea58cbc46d3f7a879313c180a021f2bbebf698bbf7f8a5a928884261a6fed",
+        "0000000000000000000000000000800000000000000000000000000000000000": "2ebe57082d61589602663b40aa6e4234e8d06fb091978ddaee17086f07fc82ac",
+        "0000000000000000000000000001000000000000000000000000000000000000": "c9a9ef5edc46ff4a14dfb1727eff63d8bd8952a0f50d61b9f10d3dfdc5568a68",
+        "0000000000000000000000000002000000000000000000000000000000000000": "b10a8950a159341d22e8c592b40680b74d3f712aad483121df6c54455d86943e",
+        "0000000000000000000000000004000000000000000000000000000000000000": "27ed00c5b13797d246c30a2bc8f0f0746455471bc789c1c64f4fcada5df6ca09",
+        "0000000000000000000000000008000000000000000000000000000000000000": "df94897bb7cd2b151e2e11614a03976ea11b902b9825ff0f73f6c464b6c36672",
+        "0000000000000000000000000010000000000000000000000000000000000000": "4b8e4b59fd714e10ac0304bad5af90114452baa0cc30ba4a4da75d65f820e92b",
+        "0000000000000000000000000020000000000000000000000000000000000000": "4989a1b591f24ed0455809cd653f5bcd8014d2a1dcc9f2fbc40ae1a299a79467",
+        "0000000000000000000000000040000000000000000000000000000000000000": "5e1568b46925b877bee3174923c1bbf926c57b3f4d375f59e5c8e69d9057252d",
+        "0000000000000000000000000080000000000000000000000000000000000000": "8a2b8fdf5e0c00644db8cc6350ed483e64e279644a2546096382c949ddf50214",
+        "0000000000000000000000000100000000000000000000000000000000000000": "53b064f3d98732dafca777324880a74bfab0d3ec136427abe2949dd97bbf09b1",
+        "0000000000000000000000000200000000000000000000000000000000000000": "f743cae2eb5c96436cf8d2163acfb846e79f9dfc4cd85c26eab2c979c556bc74",
+        "0000000000000000000000000400000000000000000000000000000000000000": "b5d882c2768fc667ee096e8ba77e729411294ae31afbaa21d2c0e6e9004f298b",
+        "0000000000000000000000000800000000000000000000000000000000000000": "0956f17f30471a587c370e3124c5c342cbd06e6c17e4e59028c7856b27ebb011",
+        "0000000000000000000000001000000000000000000000000000000000000000": "3be754c44fc7179a4d73748a5ad4549d9a18033296bfafeefbed118e16f97cd0",
+        "0000000000000000000000002000000000000000000000000000000000000000": "909cba34e390a3c5286016b527a395bd5f29c9d1b341c570a1f7f88cf523df08",
+        "0000000000000000000000004000000000000000000000000000000000000000": "c44fed0cc7e48cd8c072b58ff76f02a7df9551f4ab50b9ed3090b312b73d12cf",
+        "0000000000000000000000008000000000000000000000000000000000000000": "dc0a9cc3d7aa89327b562a7d25f95680fbcf857aedefd6b7d793e94d5d3719da",
+        "0000000000000000000000010000000000000000000000000000000000000000": "c2e8a6121555e91f5c368a5660c5968284d899b07e891b59f8d80a80f7b5944e",
+        "0000000000000000000000020000000000000000000000000000000000000000": "81fef0ddd6f35db29524c5fc797ab161a016e21e136576044bfa276d148d900a",
+        "0000000000000000000000040000000000000000000000000000000000000000": "69577402e258021563b96c9e7866574b57bde44957e1a84f8d76986aed54a233",
+        "0000000000000000000000080000000000000000000000000000000000000000": "a2b649f699f175c95f70754db0f0e05c66d699a1dcd8d700b3088e9e6c6c0924",
+        "0000000000000000000000100000000000000000000000000000000000000000": "edc5c4314995b8a6ab4b50bcaada55a6ed54761fc67c18e091c46e21321ac62b",
+        "0000000000000000000000200000000000000000000000000000000000000000": "d637d37c17f668d4f2f24dbc4ba5f9efd499046c32aaa1dded52f26c6f6e4833",
+        "0000000000000000000000400000000000000000000000000000000000000000": "708fcf4bda1761c6834fa76b0dffe5f491d04accf8980e661534a47fba0e5cef",
+        "0000000000000000000000800000000000000000000000000000000000000000": "c7af089e4690bb0133cf3c935aceedbc42373b374783da3fbab0e8d6e5a9145c",
+        "0000000000000000000001000000000000000000000000000000000000000000": "d606d30834b30d764ad05f95531e195e9c5b9ecb12c39e8db752fc64f8fdb956",
+        "0000000000000000000002000000000000000000000000000000000000000000": "53701fdec44542600e3a74a1167d1e7b1076547420c8aaada18053f05db22a97",
+        "0000000000000000000004000000000000000000000000000000000000000000": "bed50448daab0e8b5653deb1e14b42bf25f780026b9f82fd5864eb3dd092fe54",
+        "0000000000000000000008000000000000000000000000000000000000000000": "7bba4cbda359c85db3c93af1595fe489631dda432a37c0aaaf253453fcd87746",
+        "0000000000000000000010000000000000000000000000000000000000000000": "2c770793c50bfb2c2bac7f70fc99bcd831e5a8ef5b4352a27cecaa6d7c0f02b5",
+        "0000000000000000000020000000000000000000000000000000000000000000": "619a103424fc158657c90d5ae90f578baebb5d28cf11bdd6248827f8bbf08f99",
+        "0000000000000000000040000000000000000000000000000000000000000000": "dd320dbce82ea7acd046a908336573db5615ec51a7ae4609a781ef911c85c428",
+        "0000000000000000000080000000000000000000000000000000000000000000": "6a0616e86282ec3eaaa7e255f23a4fea01b909783b98ff101b13019875b7e89c",
+        "0000000000000000000100000000000000000000000000000000000000000000": "c5bb729f1ff47815a2b7671833c113a710f258157aaa7f2cc1b51612166cf8a2",
+        "0000000000000000000200000000000000000000000000000000000000000000": "f2895a58d1e10154ffbeff3569f0e728b9c7326fc19aa326f0451fe6d12be2ea",
+        "0000000000000000000400000000000000000000000000000000000000000000": "7782157961b7887ac97231b94589e7cb239ac3f3a90c741f3bd2dcc50b9944ff",
+        "0000000000000000000800000000000000000000000000000000000000000000": "160bee20cdd5abcbc7e8d8875b81114723df0e84fe2ab4d53420e6facfa3d0f9",
+        "0000000000000000001000000000000000000000000000000000000000000000": "d9034739b1d109fb405567069b7b4a09abffd1753983caab1166a38bd2da55fe",
+        "0000000000000000002000000000000000000000000000000000000000000000": "130c067d74290d0e65869c8b53da1fab053ad34d694781c515371e2337dd2e2b",
+        "0000000000000000004000000000000000000000000000000000000000000000": "7ba19186e5c367d190b7a7060cf4972aac4358cf81f4ce778721041b4dbd436e",
+        "0000000000000000008000000000000000000000000000000000000000000000": "dbd8ead9d38f5962ca79999923676a3877c727c756f53be1201061183256d5db",
+        "0000000000000000010000000000000000000000000000000000000000000000": "30e0c2d45b4ca251cc6183eadbe573c07998e90207db80ba3e24b14195a53652",
+        "0000000000000000020000000000000000000000000000000000000000000000": "c9e78d5e95ef7cd82a03b4b58e61f6e98078a8487f3ea4c7a3a7ae9219fee76b",
+        "0000000000000000040000000000000000000000000000000000000000000000": "d6f35aaa47f4067d3bc37390d26205aa149422bd04f5c877b6273ab957f1fa2a",
+        "0000000000000000080000000000000000000000000000000000000000000000": "434559b1fe434cef8664edbadf1cf7cce14de9c4f4093fc1ea49ce33cfbd8068",
+        "0000000000000000100000000000000000000000000000000000000000000000": "01035387289cdbde2717f0aa2f43ead6edc9edcccb2c9dc69ecd21111162d378",
+        "0000000000000000200000000000000000000000000000000000000000000000": "7dc6eb92ee13deeb07368a9de276fefd8c45e7afb08bcc5ac3cd6ff6e3fc702e",
+        "0000000000000000400000000000000000000000000000000000000000000000": "9d8851d26c998ec5b37858497984e287c1564a2dd04fbe6e8ee1b35ff6e4ea89",
+        "0000000000000000800000000000000000000000000000000000000000000000": "d45fc2ba10c703b8f772433bc103deff61522e6ba623fe5772a1e837a830278c",
+        "0000000000000001000000000000000000000000000000000000000000000000": "9fc3137f91665fa8adfd3ac3a93743e9e8865ec095ec3782ed552652ca6dc435",
+        "0000000000000002000000000000000000000000000000000000000000000000": "65b05e72633ab16fb8626b83629032d1dbe2e60bb6cec08bb1a3c9f0da0f3458",
+        "0000000000000004000000000000000000000000000000000000000000000000": "e0e39ad11d929b830848919661fdd81e37d6f2046f1e49d638aa2def493c14a2",
+        "0000000000000008000000000000000000000000000000000000000000000000": "f07e15159044d35098359192f1abd1a7a576d03bf23e3c14cad40bcdb86c6113",
+        "0000000000000010000000000000000000000000000000000000000000000000": "7ba131355189ad601fcc971e72ccb415e530b030b85b51bf07f55edae07c3ecd",
+        "0000000000000020000000000000000000000000000000000000000000000000": "3f9a7afc24eabc17f904d6bdc05e916f9eba78f6e37d4b522b3968800cb8d977",
+        "0000000000000040000000000000000000000000000000000000000000000000": "d31526770ca84f6637145e997d2819fb594939e93541d0c66be3b83348e92f31",
+        "0000000000000080000000000000000000000000000000000000000000000000": "919881fcd91fc9340dae344efb94eade5de1dedbd3b3c8cccb16aa69a81a8498",
+        "0000000000000100000000000000000000000000000000000000000000000000": "e27d4b2833dcf99e305ac7a03a618cc5e024ed40414aee14d9638348d4c982ca",
+        "0000000000000200000000000000000000000000000000000000000000000000": "74c26e46299057a2afd29addc898282c3f639ca4e8fdc7be3f819ebe6a09b278",
+        "0000000000000400000000000000000000000000000000000000000000000000": "6a5065dde4b91e528d16cad500b177791c1f3bd8296df245efd9c7fe46ae230e",
+        "0000000000000800000000000000000000000000000000000000000000000000": "35158866935f81c7ef95140bc482d62b262ca4a0052fa416a31ce50ff55be15d",
+        "0000000000001000000000000000000000000000000000000000000000000000": "9a148923028399fce58bf1deffaecb20dcb78aa9aef8c68b037c822b87604069",
+        "0000000000002000000000000000000000000000000000000000000000000000": "7515f07f8f19699532f1c91d695cd6ef8df60ea595a2bcbcdbfecc9abc304ca8",
+        "0000000000004000000000000000000000000000000000000000000000000000": "ee0480ba253f24f904a9a934a2173ec0c0506fd00ce9c9491ecb50c063d818c4",
+        "0000000000008000000000000000000000000000000000000000000000000000": "f344eb278fc50c4473bb39e7ed8422a11c845e0a309150afcdb2bcc1d45e5d82",
+        "0000000000010000000000000000000000000000000000000000000000000000": "8793c620023a8af850e9190a8b2cfdc7e58bd3e31c45981f3c85fd50bd5d3410",
+        "0000000000020000000000000000000000000000000000000000000000000000": "549c74ba558ba039be26ca683922847ea4b6e0e6adfce3597e998e00f6026d65",
+        "0000000000040000000000000000000000000000000000000000000000000000": "ced24333e5b62ef2c6b0db7c2f9951bb22be1fef6f2474babf22c2ce8a52aeb4",
+        "0000000000080000000000000000000000000000000000000000000000000000": "d0c7bcdf46e13e1c903284348e29a886f9aaa09063f94b709615838f1d9a1132",
+        "0000000000100000000000000000000000000000000000000000000000000000": "ff83ddcd2566af94030e8f672275099aba08e989047b3c4e01c3a92c2d904676",
+        "0000000000200000000000000000000000000000000000000000000000000000": "52af561db8e379828db29334229aecd700ee697cfa9d708e6c532f7ec2aff330",
+        "0000000000400000000000000000000000000000000000000000000000000000": "735951b90d59d46616741f1919895c1140e49f8b2533941e5fe338ba516c7af4",
+        "0000000000800000000000000000000000000000000000000000000000000000": "098b4badf7c31dec5b989e891cd4d297cfaf5d5fd49dc2461d8105ad736f2972",
+        "0000000001000000000000000000000000000000000000000000000000000000": "8d44035ce83509131da37509619e4adceee8d73a1eb11eadca7b8e3e53cef9b9",
+        "0000000002000000000000000000000000000000000000000000000000000000": "4885532d1380a9d9cfd7f36ba43c7a1579ef19e4209188b184030fb582680185",
+        "0000000004000000000000000000000000000000000000000000000000000000": "b517bac3a3fbd48dd047163d541dc123de001b5f52e6b9351e06a0a25e123a82",
+        "0000000008000000000000000000000000000000000000000000000000000000": "b8404483c689c26d23c4c2e799adf4fdb331859fa5e48fc10e917d436a4cc6ab",
+        "0000000010000000000000000000000000000000000000000000000000000000": "cd953f581521529be71638a5492d6e8a6c0d2102836aa80302ff133ff5a1f9ba",
+        "0000000020000000000000000000000000000000000000000000000000000000": "92404bdff0692350cacf82179ed4fba7098c3d556eb2b6291c4a8d9be041610d",
+        "0000000040000000000000000000000000000000000000000000000000000000": "ba6cde0f60fef8b9aad90be6be5c26e68a38cf8460e5737a480a9b85ded2873e",
+        "0000000080000000000000000000000000000000000000000000000000000000": "fec1b5962a24b38d7dd5d53b6595555d7dc738d482c08a55ad88c8f98ca6c538",
+        "0000000100000000000000000000000000000000000000000000000000000000": "2ca46a62bf787c61c9084e766f9042c0bde6207fb0b3dce9af1ca31e73165e48",
+        "0000000200000000000000000000000000000000000000000000000000000000": "2fb76808f7913e0bda46d504ba9a30f697f76dfe569b3e1e86cf22ee1376d5be",
+        "0000000400000000000000000000000000000000000000000000000000000000": "7a4deb15115f04cb832c5ddc28e3d3310061582abf2f3317d3d37a62fed9418f",
+        "0000000800000000000000000000000000000000000000000000000000000000": "07919fd9f0e9938b18f518977714706cd60287950c16ce1b5ce269c82e034a29",
+        "0000001000000000000000000000000000000000000000000000000000000000": "2fa039c76fb7a2c87ba5d567537f6e4fbd37f79d38bda649eaaa92d950916251",
+        "0000002000000000000000000000000000000000000000000000000000000000": "6e9593a4a7231c193f8ec9ae3a00b6cb770d02e1e51cfa408839ecda928132ce",
+        "0000004000000000000000000000000000000000000000000000000000000000": "61278a300c10b53c8d203472b4de76aea3e20e2bb95ca9196d88c58158d29c55",
+        "0000008000000000000000000000000000000000000000000000000000000000": "ffbee8a9c5850c5cbc0f29523f50fc9dde972dc6a5a25de2102897b5c8dd0b11",
+        "0000010000000000000000000000000000000000000000000000000000000000": "e34915f345f25e9cb90000db2d2bcc00de60d0e5497f2bfbfda954bbce5f7a96",
+        "0000020000000000000000000000000000000000000000000000000000000000": "0371df32ec1e26b51a8187515abf53d443b6430d5f470552ceaf81de93cd1fe5",
+        "0000040000000000000000000000000000000000000000000000000000000000": "cb3ecbd53d23b2a212b5a0f553b464770ac012079554a15ad82346558dd2fedc",
+        "0000080000000000000000000000000000000000000000000000000000000000": "0e61adbddf9f5e472f3b53609e2e613b812098fa5a6f5918bba4e45b0757353b",
+        "0000100000000000000000000000000000000000000000000000000000000000": "6cea8bdc555972bfc951b8871fd50c786e6478aed8e5cd6a2c1b1dab5626f730",
+        "0000200000000000000000000000000000000000000000000000000000000000": "3a62a7e0d3c0ad4dbdfc03d64bfaf8765b108cc286e6a31bc5b344b4665a4c04",
+        "0000400000000000000000000000000000000000000000000000000000000000": "4b8c72d1e91125d58bb308358b40a10b44b6c532474941c42e8a9f6e7207c2cb",
+        "0000800000000000000000000000000000000000000000000000000000000000": "6a69b01708cc572e6ccff1df33fbfbf83c781161b4e8b0225ecd067b66b9479f",
+        "0001000000000000000000000000000000000000000000000000000000000000": "c2acb854dc0f2042ba15db51cb4f4496f01de0e1b943342d5fccf73ad7ca0d56",
+        "0002000000000000000000000000000000000000000000000000000000000000": "23c7a0bb2c107c491ee35e5e1c792fd34e5a26d56113a99bcd258d44d86fbcaf",
+        "0004000000000000000000000000000000000000000000000000000000000000": "d98a15f26641a30cb85277ee22b0abc83355af4dd3893729251522a3d20fc367",
+        "0008000000000000000000000000000000000000000000000000000000000000": "ce9ffad646dac05d1180507b5839e0a861f1c09f171f3a7055c56e2d16f88358",
+        "0010000000000000000000000000000000000000000000000000000000000000": "1b4cd048ed0170da5672d1d795946bace43d3bfbbe9698ffc5b54f2d6dfa11da",
+        "0020000000000000000000000000000000000000000000000000000000000000": "81326502894082d876bfc5bbb8cb1323e20dbb587eb3da25cfa2a664bf44395d",
+        "0040000000000000000000000000000000000000000000000000000000000000": "2e5d7069ca6e5eeca1f27c13cd00dca8dcfd20488ce508c89d253809c6cb9ff2",
+        "0080000000000000000000000000000000000000000000000000000000000000": "54c4a8d6ac95e7aecda16580aa32e58b816f0e60f823e8eaa854b6928c1c3665",
+        "0100000000000000000000000000000000000000000000000000000000000000": "3316ef4dbdcf82982ada4c6fae182b885ae779da05e4b43ecb290561b3ebe31c",
+        "0200000000000000000000000000000000000000000000000000000000000000": "1492114665c053256f326f064df4db68dca9b52c29d9699f6db18bbd4973fae5",
+        "0400000000000000000000000000000000000000000000000000000000000000": "d8dfec3c68f84a944af368f6a76cf6cf48e8ea68945ca46c5cc717d31c496f95",
+        "0800000000000000000000000000000000000000000000000000000000000000": "33412a8863b128b621745b9ac921bf4522cfda35601ddbfd14a1a40df6ad840f",
+        "1000000000000000000000000000000000000000000000000000000000000000": "cde4882147cd73bea9da88386e53b4bff508164ba01bff06ee5f93d909640070",
+        "2000000000000000000000000000000000000000000000000000000000000000": "24b2afd1648d59ea40e2a06662afe4ff53c98bb77fc5e714886a448c721dc4dc",
+        "4000000000000000000000000000000000000000000000000000000000000000": "e7937af888374a76857fec2c08b31aed7e62bc1dd1475df6d37d12778017684f",
+        "8000000000000000000000000000000000000000000000000000000000000000": "6a396f3ba39a101bd767e77c263a6a74dcacd9c053046eb53ac1a7aa9f28ccdc"
+      },
+      "expected_root": "f361acb128a15e289e03c1110de825437b83680ec5bd85c27732744d4ae36d69",
+      "expected_inclusion_proof": {
+        "key": "0000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "00",
+        "kind": 1,
+        "levels": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255
+        ],
+        "levels_bitmap": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "siblings_deepest_first": [
+          "03ce1b9a528e6b495f00ef7a2a4cff83330c818c2b912ac8711c95a5956753cf",
+          "cbc1c504ec196d1188fea42b8881c5cc25640b5eba52cb358db615dd5b71be2d",
+          "676df290840e36fab80676f4f1210c4afaa2789de53ea4576ebb4dee16fece73",
+          "7f1c40b1e7febd19d16d321ab8d1a09f0047d34dee3361054938b25b9a466434",
+          "793ddefae75114c9fcd16973504deb105b6168c2f2f601abadb0ff9f5317795d",
+          "7d40215ba460529476e3aa7c3b0fdee910a0f68cc0c3a575204084223e39efa2",
+          "67d10ebd73ea77d825609ead74a032119ab58700b0515c9db75347ced92366c6",
+          "603f625679302019a56a8bf347e37e1a1be318d6aa006923f25d35b0fd42bd7e",
+          "de2d362cc2da8dcb6910ad274fd1491d7546eb7a04e7b7375d73bcbf39169f4a",
+          "29e9936109e64e57b9c23dc9cd5a74101be4b0a016d51c614e60ba4a59c6370f",
+          "f7471fe009404102ea40efa9fc6fd6d3758c46c363945773bac320cc1f01a973",
+          "fa90b1628c35adf39e491b432607ea247b39c7fe0cd44c1596d6a18cb879e5f1",
+          "548745f316097993c0718c22f99b75bd9a99063aec0b186a269aba3e260e1b79",
+          "9a077fd1fe768f7fad4f4e3dfae6535c95405a346eb44067f2188ff4805432ba",
+          "7dbb07a5b6d2d54f02eed864c9c9e1bf7fe6dbbdb05d15721c22b0e320d46e71",
+          "e648ac91134866c7fe90cdbb704fa7e1279edb25ea2765e396385ee2e4f6429d",
+          "2e1a01ae0f458616a2ddce31db9d376e734a1706f28aeb6cd9f02c94a70008c0",
+          "490152e59ac9a167b3ac856a85ddb43e8ac09a6ca0401d3cfd7204444922d3aa",
+          "353ec91eb0e1859938191100cdfc7ac5a97338b887ac9a256d3dd05732025c10",
+          "adf9e3d29fe44da4d15ee71b19d28cf0bdbc8fd8d9b8b548d3512d8eaf7b0640",
+          "1ffe667ac67f8bac40021b6fa289f04ff275e62cbbe6ac2c3668f8ccfd0e3cda",
+          "97a5073dec2255a94093d7f98ec8e042acf12db516758819bfd760645b5f601c",
+          "dd420651464ee176704b2e9a7f4d7653dd7703e0cf979c30b11759f2587b5a82",
+          "15296edfb5d1a1ef26b21a4b8e46b45bd18a4550b2e0a7443881328b2f411b3e",
+          "7edf02c85040ba527f4cc71f3594ef922981b8273225d867b88d7ecf0fe43511",
+          "f66cbb65141f50e55ecc5df5cd7d9951586b48ef2b732c5bf439eeb2d9e4035c",
+          "859d4d6dc8c77f2be5a28eb2ab02534f4f97667ea96bbd334021e8c801214e50",
+          "7e27192b907121fe878b681d394a9ca07aeaa35ccc0aaccd4413af3e8d955378",
+          "a37fd9431a136f51bbcc32c4cc6495991e357d212171a2431365c955931c51e4",
+          "3b6d6a0d6970eae07e7bcbee46ae55f7ac1b4c036e4781e563db8cd5421b9383",
+          "e17d7a37269d6f6a887e90cfe40f52d712ee649d6b7ea042330f6d113bd36703",
+          "645ef93f2f0ea4ccdac86be759f6343c6ce0a5a8ea55ab50e6bca5755f5dbf05",
+          "52b041c3951373c74207f5929084c99a81ac6dd12e3de1126f18a60af84b8648",
+          "166ffd21156ba26263f0faaf2e1b19554c958ffa7c082ae92b9740cd0f00210e",
+          "70b5cd799e6f12b65d5badd9a85a927ae2d6d933864ddb745350914cdadfd951",
+          "3adefa3fc8afb2143d7c20668b342994de77be409e9e53c1bc08e57a199e7210",
+          "80a7f8429a0f90a253544167a4e73ac2c28fe691a22394492a269186d0215232",
+          "8c4eac978d722cab0e810a531cf2052dd50f7b6f955a2555f26e0ccf6a3d016c",
+          "bb4007bc05249a2126fd23130f9ef126ef1fedbc6bed71e0e92caad0fbbca757",
+          "d60f887e378da907f9ea9232e412bcb1e596e35f23e6b5451f74afdb6244e405",
+          "38fe1f3b363663c0c0f96c51da6aed30b6545e53d162e651b8ce534bf4f8967e",
+          "28790813d83393e744e09ab1f32e2a90c438d903294a9b0a0c8be88d72a522e8",
+          "3e4e8add53f6bcf3ab202119d734c9abc68256a3c66403d672376da6561e5036",
+          "3565d8287caffa1a97449678572aa21d69fe3d5486241202a22f61a3bf10ed49",
+          "9d5abed32dadd15cfa73c741732a0ef64f06a0b011b5a0df35cb9eaaa127e357",
+          "225b9bcffec4d01b3fd0c425758fe8000abf97dd8258e627d05625c3a99d1cd2",
+          "f6ec71da6dc74d671be5e5b794bf3044c19b8aa6e4e0432c55acfae481971039",
+          "e67ee283fd8944cc49c24e8d48f2374c570c4ef3fb3e6775a4a782fc554188a8",
+          "a4d9350c51a415a250e2bcf98265ca8ce5557fd2faa286e085010e609b8ad8ff",
+          "963a8e3085ddd26ef56d0501904385051c7407d07a572ca4e7b037541e5f418a",
+          "05ca941967e40b8c510f57abc35c07b1fe2de2162f41e43d91ab7e254f68054d",
+          "c7690462fad34c3448002379fd193c15be9c8b5468d62254ad995b21af5bc0c1",
+          "d9b50a4ecdd376cb2dcdd656626b3fcf5b7bce945e0b641c866e670ead2f971b",
+          "2475a82e01d2c2969eebe692ba2be47d51153d688fb450a37ab8902f3242f644",
+          "30023f6575fbbcbe2b2ad8d1a2ab95558ce73a4b9ab5a4e210ccd6124209f283",
+          "abddcb5003000e07928ca7ba43fda9e32d618a939f73aacc4c36636564f01110",
+          "bd1a2741799cb176acf46f5d44a900ffe3dc8627f7646dcc0fb3bd05b71e8412",
+          "778949f4d258594561d51b6211ee0018731c219c3dba5af53da097150262f775",
+          "499851cf564f0bb492d807dfa312f47b853249771fde4f1a84bc6272a781a7b8",
+          "d768ad2dd005b5d182b1a18c2122257ea105e5d1aa4dc6502007b6eab5394e1e",
+          "3674aa502f303b0abe452fd784a10fbe9bcde9f42a05e8c3f736fc74d493f78a",
+          "172d53693dde2efcc5b53050b3b218de9cb01e6aa3f361c78b6a37b9ee92c862",
+          "dcb5e26926240e23a433be69bf729829eb8563c19f5029274f560a39f9aada1c",
+          "9a1648621a1edfc9f91838adeb46e2ad127e581fc6bcdc7866f86cda4d8897d3",
+          "9b05db2e3002252f1477eeba6659d94750a3bed9c2fe62aada642bb820c49ff2",
+          "b261d7375fa315d1703e4d51efb68e7b55982ed9c8439921e2fba7b38f8158ba",
+          "1d97544df3720cdde58102044132923bb3b3f37d0bf97476523b4778918a7e19",
+          "ffa2ca31e84b036fdb7cacb4bc8921be14c9d59acd76e9bcb917475f6a4be391",
+          "5ab20235003f465109ba4239367491bd06e278822e2dd94ab0b40dc99ed99eab",
+          "cd001b7407f0f1b680857e370eaa98d5634072297bc0303e6096a45d9f3e2884",
+          "fe5b68b975d7ba4a1f3bde53a1ce044abd2213af92a3185a760cf914627f468d",
+          "55ab2f8f19c1f810dc2137e02e7e5367d365be96f07d1eca85f1b53ce4080a69",
+          "76a2551612e02e5748153bfcbb32591b84b56bd21fff9af9c53b539d8a5e3581",
+          "5b73c90670574a8234828d1915d49b52b4a387542539bc699db146c3f7fc8aa7",
+          "381644ec75b89dd5fa6b3584cd959d5f9393865791e93a77b50586b3d1d8ea45",
+          "27306d65725bf5d1840e56ed3d59f787a0b3b8aaeab0156fd988a380acd1aa23",
+          "1b4c1850bb4516d1fccc5b41844701f2f573ee68d56f833b5e9223f5deb09fc2",
+          "8292cb8128fbe86c13dbc78e89fac76acba4efc4c204279b8ea64681d5b7d405",
+          "289b06d2a4ff8dd6563aacad151f0bdbf2f4747475453a78afbcf101d01ca909",
+          "da3815516b132ce8eb1a514dc991eedb473412efd1231428c0ca22ea8ce05d9e",
+          "8b4876c7711317b1d7aeb10c701438bbbde8cd54d57abf4dae937634fca1ea4f",
+          "ad9b79225cb2c50ba6f563faefe29742d54a9d4d0e10c4279062ff027c2848d6",
+          "b09458bc6ab533ae42f7a4e2b1d912e216c9d38163fabba893cbb0ff9d727828",
+          "ddd958706e3c7800bfd4689d0faaf113cb79112d68da5f837f7897901a9017e6",
+          "dce6e1606d0317ffb636010ab2cab11b27874549b1cc5b17d48057b753e7c856",
+          "19a6bdc79a14f9dd59cd5696385fc7a88e7eee0faf588ba1768243f63e25f602",
+          "51037bd5280e3508e1c9b7aeb9594935ea1ca0b474ce540d1732b297c937c21a",
+          "687b0362be14df9cd5346c01f69e687e25f832eaddf86b24125eabac725316d8",
+          "195b4c6d79deb5274e0f406ae2212599b054ad63c76f0578bf36129536649b40",
+          "b12be1dd2b051d4d7f9ec2d757d23b2fcf6389025c3eab83d9b901eb71f0c3fa",
+          "99ac261e8fbfd9c6c8af256c49e72d59222abb1ef949ad9a5d8ed67dbaa67d99",
+          "7052b0f44200e9351efe0d4dd545bee69b8c40622c75c05c2132776fa096a146",
+          "3044867db6d44e3f4f4f86f4875b65e42caab9db3fe8c4e973858c2e9c9183ec",
+          "197f61ff0b90ba54d827da1ea07270ee2299e514ece75db45bc1061531b7f70f",
+          "29b6b0e752302e5be8d991bc52ebac20fa3cd50f5930de7b0501ae899b264589",
+          "e56ce0aa36c4a33208cb79ef20caba93d843958a381733719bfbfa7ffb695c63",
+          "0fd57ed146eecb2ab8c6d97d4b7eb6f658c5c06169861a6a21d3ee5a85bb8de1",
+          "5e1a58b3b774cffc0c5096962f9829081522cc477f2b8214aa227a70e6884988",
+          "3717bba1d988f5bc1e959693d6eb1accaf62c7533d567daed7b3aaf54edb5da4",
+          "faba92283d03eb0920ded5eddcdedd3b5f1da410026042490b929f4b10bdc880",
+          "e044c4ee06deeb3d7f6b4837158534057dcfe421ad98fc123de976674dfd3303",
+          "306b06ebd17cdb5189f084ea1785c98eda6663f0eaf3d5bb132abfc860218e0b",
+          "654b71f2e3ddb72d7a14b3b0ac0635232e74fe540440feb2fc32d14e244a8c24",
+          "a76f0afeefbf262d71536de8d007415867e6f70f0af74add8b3e19a4ae2b7090",
+          "0bd8cb83a916718a16da0343ebe083de255cbbb8fcf7f0fa7226e46ace4ebbdb",
+          "d4ff2da88a029ee1e306c9a1617c0a88982a092266bfcf0842e8dd2e922c3b86",
+          "c7569003aa878fe5bb7224bb17c45e22e99217e3abab214ae882f0788cd6c9d8",
+          "d7e05ef9d06639e8225a75c21ba7d65fb8301a3ab2b75e303aefbe505d65806a",
+          "1e7082cfeb2293c93790a56ca2945331bf9d5e5a64cefb67b7ff2f7d7f13e2b6",
+          "e34ae9efcc7b73834fa7b5fd5c90c38ef6bb840dbadf2d8c661049f3a9ce5e15",
+          "354a1dcabc1bbc2d2821398e85b0c2c69d204df5b43b2e63df762c61ae278032",
+          "d51d67d8a6ed8cfa80da6d1bfc28f802a8d92fa321c978d96a271743a014afda",
+          "be80dc130e0bae7a757dc71ff705284b8bb24a9274a84df839ea9a925be01489",
+          "29da0401ea161b8a1965a4e6b7c877c9533d381121cb4a3ae640ac50a49ceacf",
+          "35771fd58f4f573d322c646e13a912db9e5bd2a2cd9adc35877fefbec06e41f6",
+          "da16eb73b05e41fe6b9c507ad70df225fb8faf83313273a9a0a913880bdfd13a",
+          "21b152bee0d85cc279c7cd19d9a6cfc0ef51ce3af59ddf4b2231d3903d80ddff",
+          "289026dcb00a3a3209597e5577dbbb1b2ac93c809660e8e2b261bae03d279fb9",
+          "236170be7ec043ebfc616d7ae1ddf5d1d184fe72a7359e4d7d41f878ea31c11b",
+          "dfb95cc91fea712ba4c81a41a830dee17fa868935d7545d24f1dcb65d98504bc",
+          "0432a00da480307d622ca21061a90232da89474c69080606d087bb39bd9c7409",
+          "c4e224ec5cb43027678a9d51000d06a452dd4e4ad2d49fc4c9f4ef10cbcdafe0",
+          "41a4fcbd7dfa342a4ce49b40e95fcd009099858fab068b7250f7052f3f0d92d4",
+          "f0f1db39c3f9f543f40565d720a2f80e761e188ae91bfc3ae34e571be5492b75",
+          "b80ac396c28e375c548830f2980283f41579a41ca8450083605cf41f9b9737ed",
+          "d32c04548df15450554326c4ef73ee3e1fcd49dbbf7eab73c562a5e1ccd7b3b2",
+          "5b6d6a88a67496aedccb2dd92b0995568aa4b02fd9ebab7de37ef4f9e079a605",
+          "4a725e563fa312d41765dd50d9405eba3ed850099637f10ca247b5cb1ecdafc3",
+          "48123c406b474a52ae261bfe6069558f2d79febac3bd1d6a31b694650866f661",
+          "4e5c28e630b4a8997b0609e07096bdda09f0274f9026ac17704da0db9138416c",
+          "3e0cdc2e546174aa9d86d0e8eea24c40154492b05c498e6dc48f2d2c1ab4cd77",
+          "295287da38c52e9df28cfcbef69f4bc86895b5683d021113ec04a15d452aea4e",
+          "73b47d0ed5e1fb33d5fe04e79c6bbbf0f1d9125b0fa335ccacd9c37766856222",
+          "aa5efb60817ab7079c95f478773a7597346221763ec83cbad3c1d20a906d3895",
+          "051df602c8bdb5662170372cf00b609bd333f500006997c83e0016d6984cbfbf",
+          "ac833dd484fe0aaa289d2c75997c361276ba9fd9cba97a3470f4af9f9b59e103",
+          "b40b654fd2cefea25287cb7362c1604fc303f2d04c4cebf3b208418be83f03ba",
+          "a36e80ea8e154c32339878e35d9ff4ce9a13cc039f2e97ba64f9fbbcae3ed658",
+          "1ba30ba9f8c6a4315e7f52234c5f130525ddd413f94df75cc86e6d27b072020c",
+          "c9a9fdab345437097f4eb17c59863b4694f76484d0af2e3067c33c85c3f1005c",
+          "7f682243fe924724197c08d861ae19f2408640c306188856bb480536ea197965",
+          "d5462a83e218b64c570483a4a662af8d877442e981f87ca0501fb3bee2e90d93",
+          "491ea58cbc46d3f7a879313c180a021f2bbebf698bbf7f8a5a928884261a6fed",
+          "2ebe57082d61589602663b40aa6e4234e8d06fb091978ddaee17086f07fc82ac",
+          "c9a9ef5edc46ff4a14dfb1727eff63d8bd8952a0f50d61b9f10d3dfdc5568a68",
+          "b10a8950a159341d22e8c592b40680b74d3f712aad483121df6c54455d86943e",
+          "27ed00c5b13797d246c30a2bc8f0f0746455471bc789c1c64f4fcada5df6ca09",
+          "df94897bb7cd2b151e2e11614a03976ea11b902b9825ff0f73f6c464b6c36672",
+          "4b8e4b59fd714e10ac0304bad5af90114452baa0cc30ba4a4da75d65f820e92b",
+          "4989a1b591f24ed0455809cd653f5bcd8014d2a1dcc9f2fbc40ae1a299a79467",
+          "5e1568b46925b877bee3174923c1bbf926c57b3f4d375f59e5c8e69d9057252d",
+          "8a2b8fdf5e0c00644db8cc6350ed483e64e279644a2546096382c949ddf50214",
+          "53b064f3d98732dafca777324880a74bfab0d3ec136427abe2949dd97bbf09b1",
+          "f743cae2eb5c96436cf8d2163acfb846e79f9dfc4cd85c26eab2c979c556bc74",
+          "b5d882c2768fc667ee096e8ba77e729411294ae31afbaa21d2c0e6e9004f298b",
+          "0956f17f30471a587c370e3124c5c342cbd06e6c17e4e59028c7856b27ebb011",
+          "3be754c44fc7179a4d73748a5ad4549d9a18033296bfafeefbed118e16f97cd0",
+          "909cba34e390a3c5286016b527a395bd5f29c9d1b341c570a1f7f88cf523df08",
+          "c44fed0cc7e48cd8c072b58ff76f02a7df9551f4ab50b9ed3090b312b73d12cf",
+          "dc0a9cc3d7aa89327b562a7d25f95680fbcf857aedefd6b7d793e94d5d3719da",
+          "c2e8a6121555e91f5c368a5660c5968284d899b07e891b59f8d80a80f7b5944e",
+          "81fef0ddd6f35db29524c5fc797ab161a016e21e136576044bfa276d148d900a",
+          "69577402e258021563b96c9e7866574b57bde44957e1a84f8d76986aed54a233",
+          "a2b649f699f175c95f70754db0f0e05c66d699a1dcd8d700b3088e9e6c6c0924",
+          "edc5c4314995b8a6ab4b50bcaada55a6ed54761fc67c18e091c46e21321ac62b",
+          "d637d37c17f668d4f2f24dbc4ba5f9efd499046c32aaa1dded52f26c6f6e4833",
+          "708fcf4bda1761c6834fa76b0dffe5f491d04accf8980e661534a47fba0e5cef",
+          "c7af089e4690bb0133cf3c935aceedbc42373b374783da3fbab0e8d6e5a9145c",
+          "d606d30834b30d764ad05f95531e195e9c5b9ecb12c39e8db752fc64f8fdb956",
+          "53701fdec44542600e3a74a1167d1e7b1076547420c8aaada18053f05db22a97",
+          "bed50448daab0e8b5653deb1e14b42bf25f780026b9f82fd5864eb3dd092fe54",
+          "7bba4cbda359c85db3c93af1595fe489631dda432a37c0aaaf253453fcd87746",
+          "2c770793c50bfb2c2bac7f70fc99bcd831e5a8ef5b4352a27cecaa6d7c0f02b5",
+          "619a103424fc158657c90d5ae90f578baebb5d28cf11bdd6248827f8bbf08f99",
+          "dd320dbce82ea7acd046a908336573db5615ec51a7ae4609a781ef911c85c428",
+          "6a0616e86282ec3eaaa7e255f23a4fea01b909783b98ff101b13019875b7e89c",
+          "c5bb729f1ff47815a2b7671833c113a710f258157aaa7f2cc1b51612166cf8a2",
+          "f2895a58d1e10154ffbeff3569f0e728b9c7326fc19aa326f0451fe6d12be2ea",
+          "7782157961b7887ac97231b94589e7cb239ac3f3a90c741f3bd2dcc50b9944ff",
+          "160bee20cdd5abcbc7e8d8875b81114723df0e84fe2ab4d53420e6facfa3d0f9",
+          "d9034739b1d109fb405567069b7b4a09abffd1753983caab1166a38bd2da55fe",
+          "130c067d74290d0e65869c8b53da1fab053ad34d694781c515371e2337dd2e2b",
+          "7ba19186e5c367d190b7a7060cf4972aac4358cf81f4ce778721041b4dbd436e",
+          "dbd8ead9d38f5962ca79999923676a3877c727c756f53be1201061183256d5db",
+          "30e0c2d45b4ca251cc6183eadbe573c07998e90207db80ba3e24b14195a53652",
+          "c9e78d5e95ef7cd82a03b4b58e61f6e98078a8487f3ea4c7a3a7ae9219fee76b",
+          "d6f35aaa47f4067d3bc37390d26205aa149422bd04f5c877b6273ab957f1fa2a",
+          "434559b1fe434cef8664edbadf1cf7cce14de9c4f4093fc1ea49ce33cfbd8068",
+          "01035387289cdbde2717f0aa2f43ead6edc9edcccb2c9dc69ecd21111162d378",
+          "7dc6eb92ee13deeb07368a9de276fefd8c45e7afb08bcc5ac3cd6ff6e3fc702e",
+          "9d8851d26c998ec5b37858497984e287c1564a2dd04fbe6e8ee1b35ff6e4ea89",
+          "d45fc2ba10c703b8f772433bc103deff61522e6ba623fe5772a1e837a830278c",
+          "9fc3137f91665fa8adfd3ac3a93743e9e8865ec095ec3782ed552652ca6dc435",
+          "65b05e72633ab16fb8626b83629032d1dbe2e60bb6cec08bb1a3c9f0da0f3458",
+          "e0e39ad11d929b830848919661fdd81e37d6f2046f1e49d638aa2def493c14a2",
+          "f07e15159044d35098359192f1abd1a7a576d03bf23e3c14cad40bcdb86c6113",
+          "7ba131355189ad601fcc971e72ccb415e530b030b85b51bf07f55edae07c3ecd",
+          "3f9a7afc24eabc17f904d6bdc05e916f9eba78f6e37d4b522b3968800cb8d977",
+          "d31526770ca84f6637145e997d2819fb594939e93541d0c66be3b83348e92f31",
+          "919881fcd91fc9340dae344efb94eade5de1dedbd3b3c8cccb16aa69a81a8498",
+          "e27d4b2833dcf99e305ac7a03a618cc5e024ed40414aee14d9638348d4c982ca",
+          "74c26e46299057a2afd29addc898282c3f639ca4e8fdc7be3f819ebe6a09b278",
+          "6a5065dde4b91e528d16cad500b177791c1f3bd8296df245efd9c7fe46ae230e",
+          "35158866935f81c7ef95140bc482d62b262ca4a0052fa416a31ce50ff55be15d",
+          "9a148923028399fce58bf1deffaecb20dcb78aa9aef8c68b037c822b87604069",
+          "7515f07f8f19699532f1c91d695cd6ef8df60ea595a2bcbcdbfecc9abc304ca8",
+          "ee0480ba253f24f904a9a934a2173ec0c0506fd00ce9c9491ecb50c063d818c4",
+          "f344eb278fc50c4473bb39e7ed8422a11c845e0a309150afcdb2bcc1d45e5d82",
+          "8793c620023a8af850e9190a8b2cfdc7e58bd3e31c45981f3c85fd50bd5d3410",
+          "549c74ba558ba039be26ca683922847ea4b6e0e6adfce3597e998e00f6026d65",
+          "ced24333e5b62ef2c6b0db7c2f9951bb22be1fef6f2474babf22c2ce8a52aeb4",
+          "d0c7bcdf46e13e1c903284348e29a886f9aaa09063f94b709615838f1d9a1132",
+          "ff83ddcd2566af94030e8f672275099aba08e989047b3c4e01c3a92c2d904676",
+          "52af561db8e379828db29334229aecd700ee697cfa9d708e6c532f7ec2aff330",
+          "735951b90d59d46616741f1919895c1140e49f8b2533941e5fe338ba516c7af4",
+          "098b4badf7c31dec5b989e891cd4d297cfaf5d5fd49dc2461d8105ad736f2972",
+          "8d44035ce83509131da37509619e4adceee8d73a1eb11eadca7b8e3e53cef9b9",
+          "4885532d1380a9d9cfd7f36ba43c7a1579ef19e4209188b184030fb582680185",
+          "b517bac3a3fbd48dd047163d541dc123de001b5f52e6b9351e06a0a25e123a82",
+          "b8404483c689c26d23c4c2e799adf4fdb331859fa5e48fc10e917d436a4cc6ab",
+          "cd953f581521529be71638a5492d6e8a6c0d2102836aa80302ff133ff5a1f9ba",
+          "92404bdff0692350cacf82179ed4fba7098c3d556eb2b6291c4a8d9be041610d",
+          "ba6cde0f60fef8b9aad90be6be5c26e68a38cf8460e5737a480a9b85ded2873e",
+          "fec1b5962a24b38d7dd5d53b6595555d7dc738d482c08a55ad88c8f98ca6c538",
+          "2ca46a62bf787c61c9084e766f9042c0bde6207fb0b3dce9af1ca31e73165e48",
+          "2fb76808f7913e0bda46d504ba9a30f697f76dfe569b3e1e86cf22ee1376d5be",
+          "7a4deb15115f04cb832c5ddc28e3d3310061582abf2f3317d3d37a62fed9418f",
+          "07919fd9f0e9938b18f518977714706cd60287950c16ce1b5ce269c82e034a29",
+          "2fa039c76fb7a2c87ba5d567537f6e4fbd37f79d38bda649eaaa92d950916251",
+          "6e9593a4a7231c193f8ec9ae3a00b6cb770d02e1e51cfa408839ecda928132ce",
+          "61278a300c10b53c8d203472b4de76aea3e20e2bb95ca9196d88c58158d29c55",
+          "ffbee8a9c5850c5cbc0f29523f50fc9dde972dc6a5a25de2102897b5c8dd0b11",
+          "e34915f345f25e9cb90000db2d2bcc00de60d0e5497f2bfbfda954bbce5f7a96",
+          "0371df32ec1e26b51a8187515abf53d443b6430d5f470552ceaf81de93cd1fe5",
+          "cb3ecbd53d23b2a212b5a0f553b464770ac012079554a15ad82346558dd2fedc",
+          "0e61adbddf9f5e472f3b53609e2e613b812098fa5a6f5918bba4e45b0757353b",
+          "6cea8bdc555972bfc951b8871fd50c786e6478aed8e5cd6a2c1b1dab5626f730",
+          "3a62a7e0d3c0ad4dbdfc03d64bfaf8765b108cc286e6a31bc5b344b4665a4c04",
+          "4b8c72d1e91125d58bb308358b40a10b44b6c532474941c42e8a9f6e7207c2cb",
+          "6a69b01708cc572e6ccff1df33fbfbf83c781161b4e8b0225ecd067b66b9479f",
+          "c2acb854dc0f2042ba15db51cb4f4496f01de0e1b943342d5fccf73ad7ca0d56",
+          "23c7a0bb2c107c491ee35e5e1c792fd34e5a26d56113a99bcd258d44d86fbcaf",
+          "d98a15f26641a30cb85277ee22b0abc83355af4dd3893729251522a3d20fc367",
+          "ce9ffad646dac05d1180507b5839e0a861f1c09f171f3a7055c56e2d16f88358",
+          "1b4cd048ed0170da5672d1d795946bace43d3bfbbe9698ffc5b54f2d6dfa11da",
+          "81326502894082d876bfc5bbb8cb1323e20dbb587eb3da25cfa2a664bf44395d",
+          "2e5d7069ca6e5eeca1f27c13cd00dca8dcfd20488ce508c89d253809c6cb9ff2",
+          "54c4a8d6ac95e7aecda16580aa32e58b816f0e60f823e8eaa854b6928c1c3665",
+          "3316ef4dbdcf82982ada4c6fae182b885ae779da05e4b43ecb290561b3ebe31c",
+          "1492114665c053256f326f064df4db68dca9b52c29d9699f6db18bbd4973fae5",
+          "d8dfec3c68f84a944af368f6a76cf6cf48e8ea68945ca46c5cc717d31c496f95",
+          "33412a8863b128b621745b9ac921bf4522cfda35601ddbfd14a1a40df6ad840f",
+          "cde4882147cd73bea9da88386e53b4bff508164ba01bff06ee5f93d909640070",
+          "24b2afd1648d59ea40e2a06662afe4ff53c98bb77fc5e714886a448c721dc4dc",
+          "e7937af888374a76857fec2c08b31aed7e62bc1dd1475df6d37d12778017684f",
+          "6a396f3ba39a101bd767e77c263a6a74dcacd9c053046eb53ac1a7aa9f28ccdc"
+        ],
+        "other_leaf": null,
+        "serialized": "01ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff03ce1b9a528e6b495f00ef7a2a4cff83330c818c2b912ac8711c95a5956753cfcbc1c504ec196d1188fea42b8881c5cc25640b5eba52cb358db615dd5b71be2d676df290840e36fab80676f4f1210c4afaa2789de53ea4576ebb4dee16fece737f1c40b1e7febd19d16d321ab8d1a09f0047d34dee3361054938b25b9a466434793ddefae75114c9fcd16973504deb105b6168c2f2f601abadb0ff9f5317795d7d40215ba460529476e3aa7c3b0fdee910a0f68cc0c3a575204084223e39efa267d10ebd73ea77d825609ead74a032119ab58700b0515c9db75347ced92366c6603f625679302019a56a8bf347e37e1a1be318d6aa006923f25d35b0fd42bd7ede2d362cc2da8dcb6910ad274fd1491d7546eb7a04e7b7375d73bcbf39169f4a29e9936109e64e57b9c23dc9cd5a74101be4b0a016d51c614e60ba4a59c6370ff7471fe009404102ea40efa9fc6fd6d3758c46c363945773bac320cc1f01a973fa90b1628c35adf39e491b432607ea247b39c7fe0cd44c1596d6a18cb879e5f1548745f316097993c0718c22f99b75bd9a99063aec0b186a269aba3e260e1b799a077fd1fe768f7fad4f4e3dfae6535c95405a346eb44067f2188ff4805432ba7dbb07a5b6d2d54f02eed864c9c9e1bf7fe6dbbdb05d15721c22b0e320d46e71e648ac91134866c7fe90cdbb704fa7e1279edb25ea2765e396385ee2e4f6429d2e1a01ae0f458616a2ddce31db9d376e734a1706f28aeb6cd9f02c94a70008c0490152e59ac9a167b3ac856a85ddb43e8ac09a6ca0401d3cfd7204444922d3aa353ec91eb0e1859938191100cdfc7ac5a97338b887ac9a256d3dd05732025c10adf9e3d29fe44da4d15ee71b19d28cf0bdbc8fd8d9b8b548d3512d8eaf7b06401ffe667ac67f8bac40021b6fa289f04ff275e62cbbe6ac2c3668f8ccfd0e3cda97a5073dec2255a94093d7f98ec8e042acf12db516758819bfd760645b5f601cdd420651464ee176704b2e9a7f4d7653dd7703e0cf979c30b11759f2587b5a8215296edfb5d1a1ef26b21a4b8e46b45bd18a4550b2e0a7443881328b2f411b3e7edf02c85040ba527f4cc71f3594ef922981b8273225d867b88d7ecf0fe43511f66cbb65141f50e55ecc5df5cd7d9951586b48ef2b732c5bf439eeb2d9e4035c859d4d6dc8c77f2be5a28eb2ab02534f4f97667ea96bbd334021e8c801214e507e27192b907121fe878b681d394a9ca07aeaa35ccc0aaccd4413af3e8d955378a37fd9431a136f51bbcc32c4cc6495991e357d212171a2431365c955931c51e43b6d6a0d6970eae07e7bcbee46ae55f7ac1b4c036e4781e563db8cd5421b9383e17d7a37269d6f6a887e90cfe40f52d712ee649d6b7ea042330f6d113bd36703645ef93f2f0ea4ccdac86be759f6343c6ce0a5a8ea55ab50e6bca5755f5dbf0552b041c3951373c74207f5929084c99a81ac6dd12e3de1126f18a60af84b8648166ffd21156ba26263f0faaf2e1b19554c958ffa7c082ae92b9740cd0f00210e70b5cd799e6f12b65d5badd9a85a927ae2d6d933864ddb745350914cdadfd9513adefa3fc8afb2143d7c20668b342994de77be409e9e53c1bc08e57a199e721080a7f8429a0f90a253544167a4e73ac2c28fe691a22394492a269186d02152328c4eac978d722cab0e810a531cf2052dd50f7b6f955a2555f26e0ccf6a3d016cbb4007bc05249a2126fd23130f9ef126ef1fedbc6bed71e0e92caad0fbbca757d60f887e378da907f9ea9232e412bcb1e596e35f23e6b5451f74afdb6244e40538fe1f3b363663c0c0f96c51da6aed30b6545e53d162e651b8ce534bf4f8967e28790813d83393e744e09ab1f32e2a90c438d903294a9b0a0c8be88d72a522e83e4e8add53f6bcf3ab202119d734c9abc68256a3c66403d672376da6561e50363565d8287caffa1a97449678572aa21d69fe3d5486241202a22f61a3bf10ed499d5abed32dadd15cfa73c741732a0ef64f06a0b011b5a0df35cb9eaaa127e357225b9bcffec4d01b3fd0c425758fe8000abf97dd8258e627d05625c3a99d1cd2f6ec71da6dc74d671be5e5b794bf3044c19b8aa6e4e0432c55acfae481971039e67ee283fd8944cc49c24e8d48f2374c570c4ef3fb3e6775a4a782fc554188a8a4d9350c51a415a250e2bcf98265ca8ce5557fd2faa286e085010e609b8ad8ff963a8e3085ddd26ef56d0501904385051c7407d07a572ca4e7b037541e5f418a05ca941967e40b8c510f57abc35c07b1fe2de2162f41e43d91ab7e254f68054dc7690462fad34c3448002379fd193c15be9c8b5468d62254ad995b21af5bc0c1d9b50a4ecdd376cb2dcdd656626b3fcf5b7bce945e0b641c866e670ead2f971b2475a82e01d2c2969eebe692ba2be47d51153d688fb450a37ab8902f3242f64430023f6575fbbcbe2b2ad8d1a2ab95558ce73a4b9ab5a4e210ccd6124209f283abddcb5003000e07928ca7ba43fda9e32d618a939f73aacc4c36636564f01110bd1a2741799cb176acf46f5d44a900ffe3dc8627f7646dcc0fb3bd05b71e8412778949f4d258594561d51b6211ee0018731c219c3dba5af53da097150262f775499851cf564f0bb492d807dfa312f47b853249771fde4f1a84bc6272a781a7b8d768ad2dd005b5d182b1a18c2122257ea105e5d1aa4dc6502007b6eab5394e1e3674aa502f303b0abe452fd784a10fbe9bcde9f42a05e8c3f736fc74d493f78a172d53693dde2efcc5b53050b3b218de9cb01e6aa3f361c78b6a37b9ee92c862dcb5e26926240e23a433be69bf729829eb8563c19f5029274f560a39f9aada1c9a1648621a1edfc9f91838adeb46e2ad127e581fc6bcdc7866f86cda4d8897d39b05db2e3002252f1477eeba6659d94750a3bed9c2fe62aada642bb820c49ff2b261d7375fa315d1703e4d51efb68e7b55982ed9c8439921e2fba7b38f8158ba1d97544df3720cdde58102044132923bb3b3f37d0bf97476523b4778918a7e19ffa2ca31e84b036fdb7cacb4bc8921be14c9d59acd76e9bcb917475f6a4be3915ab20235003f465109ba4239367491bd06e278822e2dd94ab0b40dc99ed99eabcd001b7407f0f1b680857e370eaa98d5634072297bc0303e6096a45d9f3e2884fe5b68b975d7ba4a1f3bde53a1ce044abd2213af92a3185a760cf914627f468d55ab2f8f19c1f810dc2137e02e7e5367d365be96f07d1eca85f1b53ce4080a6976a2551612e02e5748153bfcbb32591b84b56bd21fff9af9c53b539d8a5e35815b73c90670574a8234828d1915d49b52b4a387542539bc699db146c3f7fc8aa7381644ec75b89dd5fa6b3584cd959d5f9393865791e93a77b50586b3d1d8ea4527306d65725bf5d1840e56ed3d59f787a0b3b8aaeab0156fd988a380acd1aa231b4c1850bb4516d1fccc5b41844701f2f573ee68d56f833b5e9223f5deb09fc28292cb8128fbe86c13dbc78e89fac76acba4efc4c204279b8ea64681d5b7d405289b06d2a4ff8dd6563aacad151f0bdbf2f4747475453a78afbcf101d01ca909da3815516b132ce8eb1a514dc991eedb473412efd1231428c0ca22ea8ce05d9e8b4876c7711317b1d7aeb10c701438bbbde8cd54d57abf4dae937634fca1ea4fad9b79225cb2c50ba6f563faefe29742d54a9d4d0e10c4279062ff027c2848d6b09458bc6ab533ae42f7a4e2b1d912e216c9d38163fabba893cbb0ff9d727828ddd958706e3c7800bfd4689d0faaf113cb79112d68da5f837f7897901a9017e6dce6e1606d0317ffb636010ab2cab11b27874549b1cc5b17d48057b753e7c85619a6bdc79a14f9dd59cd5696385fc7a88e7eee0faf588ba1768243f63e25f60251037bd5280e3508e1c9b7aeb9594935ea1ca0b474ce540d1732b297c937c21a687b0362be14df9cd5346c01f69e687e25f832eaddf86b24125eabac725316d8195b4c6d79deb5274e0f406ae2212599b054ad63c76f0578bf36129536649b40b12be1dd2b051d4d7f9ec2d757d23b2fcf6389025c3eab83d9b901eb71f0c3fa99ac261e8fbfd9c6c8af256c49e72d59222abb1ef949ad9a5d8ed67dbaa67d997052b0f44200e9351efe0d4dd545bee69b8c40622c75c05c2132776fa096a1463044867db6d44e3f4f4f86f4875b65e42caab9db3fe8c4e973858c2e9c9183ec197f61ff0b90ba54d827da1ea07270ee2299e514ece75db45bc1061531b7f70f29b6b0e752302e5be8d991bc52ebac20fa3cd50f5930de7b0501ae899b264589e56ce0aa36c4a33208cb79ef20caba93d843958a381733719bfbfa7ffb695c630fd57ed146eecb2ab8c6d97d4b7eb6f658c5c06169861a6a21d3ee5a85bb8de15e1a58b3b774cffc0c5096962f9829081522cc477f2b8214aa227a70e68849883717bba1d988f5bc1e959693d6eb1accaf62c7533d567daed7b3aaf54edb5da4faba92283d03eb0920ded5eddcdedd3b5f1da410026042490b929f4b10bdc880e044c4ee06deeb3d7f6b4837158534057dcfe421ad98fc123de976674dfd3303306b06ebd17cdb5189f084ea1785c98eda6663f0eaf3d5bb132abfc860218e0b654b71f2e3ddb72d7a14b3b0ac0635232e74fe540440feb2fc32d14e244a8c24a76f0afeefbf262d71536de8d007415867e6f70f0af74add8b3e19a4ae2b70900bd8cb83a916718a16da0343ebe083de255cbbb8fcf7f0fa7226e46ace4ebbdbd4ff2da88a029ee1e306c9a1617c0a88982a092266bfcf0842e8dd2e922c3b86c7569003aa878fe5bb7224bb17c45e22e99217e3abab214ae882f0788cd6c9d8d7e05ef9d06639e8225a75c21ba7d65fb8301a3ab2b75e303aefbe505d65806a1e7082cfeb2293c93790a56ca2945331bf9d5e5a64cefb67b7ff2f7d7f13e2b6e34ae9efcc7b73834fa7b5fd5c90c38ef6bb840dbadf2d8c661049f3a9ce5e15354a1dcabc1bbc2d2821398e85b0c2c69d204df5b43b2e63df762c61ae278032d51d67d8a6ed8cfa80da6d1bfc28f802a8d92fa321c978d96a271743a014afdabe80dc130e0bae7a757dc71ff705284b8bb24a9274a84df839ea9a925be0148929da0401ea161b8a1965a4e6b7c877c9533d381121cb4a3ae640ac50a49ceacf35771fd58f4f573d322c646e13a912db9e5bd2a2cd9adc35877fefbec06e41f6da16eb73b05e41fe6b9c507ad70df225fb8faf83313273a9a0a913880bdfd13a21b152bee0d85cc279c7cd19d9a6cfc0ef51ce3af59ddf4b2231d3903d80ddff289026dcb00a3a3209597e5577dbbb1b2ac93c809660e8e2b261bae03d279fb9236170be7ec043ebfc616d7ae1ddf5d1d184fe72a7359e4d7d41f878ea31c11bdfb95cc91fea712ba4c81a41a830dee17fa868935d7545d24f1dcb65d98504bc0432a00da480307d622ca21061a90232da89474c69080606d087bb39bd9c7409c4e224ec5cb43027678a9d51000d06a452dd4e4ad2d49fc4c9f4ef10cbcdafe041a4fcbd7dfa342a4ce49b40e95fcd009099858fab068b7250f7052f3f0d92d4f0f1db39c3f9f543f40565d720a2f80e761e188ae91bfc3ae34e571be5492b75b80ac396c28e375c548830f2980283f41579a41ca8450083605cf41f9b9737edd32c04548df15450554326c4ef73ee3e1fcd49dbbf7eab73c562a5e1ccd7b3b25b6d6a88a67496aedccb2dd92b0995568aa4b02fd9ebab7de37ef4f9e079a6054a725e563fa312d41765dd50d9405eba3ed850099637f10ca247b5cb1ecdafc348123c406b474a52ae261bfe6069558f2d79febac3bd1d6a31b694650866f6614e5c28e630b4a8997b0609e07096bdda09f0274f9026ac17704da0db9138416c3e0cdc2e546174aa9d86d0e8eea24c40154492b05c498e6dc48f2d2c1ab4cd77295287da38c52e9df28cfcbef69f4bc86895b5683d021113ec04a15d452aea4e73b47d0ed5e1fb33d5fe04e79c6bbbf0f1d9125b0fa335ccacd9c37766856222aa5efb60817ab7079c95f478773a7597346221763ec83cbad3c1d20a906d3895051df602c8bdb5662170372cf00b609bd333f500006997c83e0016d6984cbfbfac833dd484fe0aaa289d2c75997c361276ba9fd9cba97a3470f4af9f9b59e103b40b654fd2cefea25287cb7362c1604fc303f2d04c4cebf3b208418be83f03baa36e80ea8e154c32339878e35d9ff4ce9a13cc039f2e97ba64f9fbbcae3ed6581ba30ba9f8c6a4315e7f52234c5f130525ddd413f94df75cc86e6d27b072020cc9a9fdab345437097f4eb17c59863b4694f76484d0af2e3067c33c85c3f1005c7f682243fe924724197c08d861ae19f2408640c306188856bb480536ea197965d5462a83e218b64c570483a4a662af8d877442e981f87ca0501fb3bee2e90d93491ea58cbc46d3f7a879313c180a021f2bbebf698bbf7f8a5a928884261a6fed2ebe57082d61589602663b40aa6e4234e8d06fb091978ddaee17086f07fc82acc9a9ef5edc46ff4a14dfb1727eff63d8bd8952a0f50d61b9f10d3dfdc5568a68b10a8950a159341d22e8c592b40680b74d3f712aad483121df6c54455d86943e27ed00c5b13797d246c30a2bc8f0f0746455471bc789c1c64f4fcada5df6ca09df94897bb7cd2b151e2e11614a03976ea11b902b9825ff0f73f6c464b6c366724b8e4b59fd714e10ac0304bad5af90114452baa0cc30ba4a4da75d65f820e92b4989a1b591f24ed0455809cd653f5bcd8014d2a1dcc9f2fbc40ae1a299a794675e1568b46925b877bee3174923c1bbf926c57b3f4d375f59e5c8e69d9057252d8a2b8fdf5e0c00644db8cc6350ed483e64e279644a2546096382c949ddf5021453b064f3d98732dafca777324880a74bfab0d3ec136427abe2949dd97bbf09b1f743cae2eb5c96436cf8d2163acfb846e79f9dfc4cd85c26eab2c979c556bc74b5d882c2768fc667ee096e8ba77e729411294ae31afbaa21d2c0e6e9004f298b0956f17f30471a587c370e3124c5c342cbd06e6c17e4e59028c7856b27ebb0113be754c44fc7179a4d73748a5ad4549d9a18033296bfafeefbed118e16f97cd0909cba34e390a3c5286016b527a395bd5f29c9d1b341c570a1f7f88cf523df08c44fed0cc7e48cd8c072b58ff76f02a7df9551f4ab50b9ed3090b312b73d12cfdc0a9cc3d7aa89327b562a7d25f95680fbcf857aedefd6b7d793e94d5d3719dac2e8a6121555e91f5c368a5660c5968284d899b07e891b59f8d80a80f7b5944e81fef0ddd6f35db29524c5fc797ab161a016e21e136576044bfa276d148d900a69577402e258021563b96c9e7866574b57bde44957e1a84f8d76986aed54a233a2b649f699f175c95f70754db0f0e05c66d699a1dcd8d700b3088e9e6c6c0924edc5c4314995b8a6ab4b50bcaada55a6ed54761fc67c18e091c46e21321ac62bd637d37c17f668d4f2f24dbc4ba5f9efd499046c32aaa1dded52f26c6f6e4833708fcf4bda1761c6834fa76b0dffe5f491d04accf8980e661534a47fba0e5cefc7af089e4690bb0133cf3c935aceedbc42373b374783da3fbab0e8d6e5a9145cd606d30834b30d764ad05f95531e195e9c5b9ecb12c39e8db752fc64f8fdb95653701fdec44542600e3a74a1167d1e7b1076547420c8aaada18053f05db22a97bed50448daab0e8b5653deb1e14b42bf25f780026b9f82fd5864eb3dd092fe547bba4cbda359c85db3c93af1595fe489631dda432a37c0aaaf253453fcd877462c770793c50bfb2c2bac7f70fc99bcd831e5a8ef5b4352a27cecaa6d7c0f02b5619a103424fc158657c90d5ae90f578baebb5d28cf11bdd6248827f8bbf08f99dd320dbce82ea7acd046a908336573db5615ec51a7ae4609a781ef911c85c4286a0616e86282ec3eaaa7e255f23a4fea01b909783b98ff101b13019875b7e89cc5bb729f1ff47815a2b7671833c113a710f258157aaa7f2cc1b51612166cf8a2f2895a58d1e10154ffbeff3569f0e728b9c7326fc19aa326f0451fe6d12be2ea7782157961b7887ac97231b94589e7cb239ac3f3a90c741f3bd2dcc50b9944ff160bee20cdd5abcbc7e8d8875b81114723df0e84fe2ab4d53420e6facfa3d0f9d9034739b1d109fb405567069b7b4a09abffd1753983caab1166a38bd2da55fe130c067d74290d0e65869c8b53da1fab053ad34d694781c515371e2337dd2e2b7ba19186e5c367d190b7a7060cf4972aac4358cf81f4ce778721041b4dbd436edbd8ead9d38f5962ca79999923676a3877c727c756f53be1201061183256d5db30e0c2d45b4ca251cc6183eadbe573c07998e90207db80ba3e24b14195a53652c9e78d5e95ef7cd82a03b4b58e61f6e98078a8487f3ea4c7a3a7ae9219fee76bd6f35aaa47f4067d3bc37390d26205aa149422bd04f5c877b6273ab957f1fa2a434559b1fe434cef8664edbadf1cf7cce14de9c4f4093fc1ea49ce33cfbd806801035387289cdbde2717f0aa2f43ead6edc9edcccb2c9dc69ecd21111162d3787dc6eb92ee13deeb07368a9de276fefd8c45e7afb08bcc5ac3cd6ff6e3fc702e9d8851d26c998ec5b37858497984e287c1564a2dd04fbe6e8ee1b35ff6e4ea89d45fc2ba10c703b8f772433bc103deff61522e6ba623fe5772a1e837a830278c9fc3137f91665fa8adfd3ac3a93743e9e8865ec095ec3782ed552652ca6dc43565b05e72633ab16fb8626b83629032d1dbe2e60bb6cec08bb1a3c9f0da0f3458e0e39ad11d929b830848919661fdd81e37d6f2046f1e49d638aa2def493c14a2f07e15159044d35098359192f1abd1a7a576d03bf23e3c14cad40bcdb86c61137ba131355189ad601fcc971e72ccb415e530b030b85b51bf07f55edae07c3ecd3f9a7afc24eabc17f904d6bdc05e916f9eba78f6e37d4b522b3968800cb8d977d31526770ca84f6637145e997d2819fb594939e93541d0c66be3b83348e92f31919881fcd91fc9340dae344efb94eade5de1dedbd3b3c8cccb16aa69a81a8498e27d4b2833dcf99e305ac7a03a618cc5e024ed40414aee14d9638348d4c982ca74c26e46299057a2afd29addc898282c3f639ca4e8fdc7be3f819ebe6a09b2786a5065dde4b91e528d16cad500b177791c1f3bd8296df245efd9c7fe46ae230e35158866935f81c7ef95140bc482d62b262ca4a0052fa416a31ce50ff55be15d9a148923028399fce58bf1deffaecb20dcb78aa9aef8c68b037c822b876040697515f07f8f19699532f1c91d695cd6ef8df60ea595a2bcbcdbfecc9abc304ca8ee0480ba253f24f904a9a934a2173ec0c0506fd00ce9c9491ecb50c063d818c4f344eb278fc50c4473bb39e7ed8422a11c845e0a309150afcdb2bcc1d45e5d828793c620023a8af850e9190a8b2cfdc7e58bd3e31c45981f3c85fd50bd5d3410549c74ba558ba039be26ca683922847ea4b6e0e6adfce3597e998e00f6026d65ced24333e5b62ef2c6b0db7c2f9951bb22be1fef6f2474babf22c2ce8a52aeb4d0c7bcdf46e13e1c903284348e29a886f9aaa09063f94b709615838f1d9a1132ff83ddcd2566af94030e8f672275099aba08e989047b3c4e01c3a92c2d90467652af561db8e379828db29334229aecd700ee697cfa9d708e6c532f7ec2aff330735951b90d59d46616741f1919895c1140e49f8b2533941e5fe338ba516c7af4098b4badf7c31dec5b989e891cd4d297cfaf5d5fd49dc2461d8105ad736f29728d44035ce83509131da37509619e4adceee8d73a1eb11eadca7b8e3e53cef9b94885532d1380a9d9cfd7f36ba43c7a1579ef19e4209188b184030fb582680185b517bac3a3fbd48dd047163d541dc123de001b5f52e6b9351e06a0a25e123a82b8404483c689c26d23c4c2e799adf4fdb331859fa5e48fc10e917d436a4cc6abcd953f581521529be71638a5492d6e8a6c0d2102836aa80302ff133ff5a1f9ba92404bdff0692350cacf82179ed4fba7098c3d556eb2b6291c4a8d9be041610dba6cde0f60fef8b9aad90be6be5c26e68a38cf8460e5737a480a9b85ded2873efec1b5962a24b38d7dd5d53b6595555d7dc738d482c08a55ad88c8f98ca6c5382ca46a62bf787c61c9084e766f9042c0bde6207fb0b3dce9af1ca31e73165e482fb76808f7913e0bda46d504ba9a30f697f76dfe569b3e1e86cf22ee1376d5be7a4deb15115f04cb832c5ddc28e3d3310061582abf2f3317d3d37a62fed9418f07919fd9f0e9938b18f518977714706cd60287950c16ce1b5ce269c82e034a292fa039c76fb7a2c87ba5d567537f6e4fbd37f79d38bda649eaaa92d9509162516e9593a4a7231c193f8ec9ae3a00b6cb770d02e1e51cfa408839ecda928132ce61278a300c10b53c8d203472b4de76aea3e20e2bb95ca9196d88c58158d29c55ffbee8a9c5850c5cbc0f29523f50fc9dde972dc6a5a25de2102897b5c8dd0b11e34915f345f25e9cb90000db2d2bcc00de60d0e5497f2bfbfda954bbce5f7a960371df32ec1e26b51a8187515abf53d443b6430d5f470552ceaf81de93cd1fe5cb3ecbd53d23b2a212b5a0f553b464770ac012079554a15ad82346558dd2fedc0e61adbddf9f5e472f3b53609e2e613b812098fa5a6f5918bba4e45b0757353b6cea8bdc555972bfc951b8871fd50c786e6478aed8e5cd6a2c1b1dab5626f7303a62a7e0d3c0ad4dbdfc03d64bfaf8765b108cc286e6a31bc5b344b4665a4c044b8c72d1e91125d58bb308358b40a10b44b6c532474941c42e8a9f6e7207c2cb6a69b01708cc572e6ccff1df33fbfbf83c781161b4e8b0225ecd067b66b9479fc2acb854dc0f2042ba15db51cb4f4496f01de0e1b943342d5fccf73ad7ca0d5623c7a0bb2c107c491ee35e5e1c792fd34e5a26d56113a99bcd258d44d86fbcafd98a15f26641a30cb85277ee22b0abc83355af4dd3893729251522a3d20fc367ce9ffad646dac05d1180507b5839e0a861f1c09f171f3a7055c56e2d16f883581b4cd048ed0170da5672d1d795946bace43d3bfbbe9698ffc5b54f2d6dfa11da81326502894082d876bfc5bbb8cb1323e20dbb587eb3da25cfa2a664bf44395d2e5d7069ca6e5eeca1f27c13cd00dca8dcfd20488ce508c89d253809c6cb9ff254c4a8d6ac95e7aecda16580aa32e58b816f0e60f823e8eaa854b6928c1c36653316ef4dbdcf82982ada4c6fae182b885ae779da05e4b43ecb290561b3ebe31c1492114665c053256f326f064df4db68dca9b52c29d9699f6db18bbd4973fae5d8dfec3c68f84a944af368f6a76cf6cf48e8ea68945ca46c5cc717d31c496f9533412a8863b128b621745b9ac921bf4522cfda35601ddbfd14a1a40df6ad840fcde4882147cd73bea9da88386e53b4bff508164ba01bff06ee5f93d90964007024b2afd1648d59ea40e2a06662afe4ff53c98bb77fc5e714886a448c721dc4dce7937af888374a76857fec2c08b31aed7e62bc1dd1475df6d37d12778017684f6a396f3ba39a101bd767e77c263a6a74dcacd9c053046eb53ac1a7aa9f28ccdc",
+        "serialized_len": 8225
+      },
+      "note": "The longest possible proof: every level set, 256 siblings, 8 225 bytes. initial_state is the whole tree."
+    },
+    {
+      "id": "SMT-022",
+      "purpose": "Proofs a decoder or verifier MUST reject.",
+      "invalid_proofs": [
+        {
+          "reason": "kind 3",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "03",
+          "serialized": "03c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "decode"
+        },
+        {
+          "reason": "one trailing byte",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "03",
+          "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb854000",
+          "rejected_at": "decode"
+        },
+        {
+          "reason": "one sibling missing",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "03",
+          "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "rejected_at": "decode"
+        },
+        {
+          "reason": "a zero sibling under a set level",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "03",
+          "serialized": "01c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "decode"
+        },
+        {
+          "reason": "kind 0 with a level set",
+          "root": "0000000000000000000000000000000000000000000000000000000000000000",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "absent",
+          "value": null,
+          "serialized": "00c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "decode"
+        },
+        {
+          "reason": "kind 0 against a non-empty root",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "2000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "absent",
+          "value": null,
+          "serialized": "000000000000000000000000000000000000000000000000000000000000000000",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "an inclusion proof offered as absence",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "absent",
+          "value": null,
+          "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "an absence proof offered as inclusion",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "2000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "",
+          "serialized": "02c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095ec75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb85400000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "kind 2 whose other leaf is the key itself",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "absent",
+          "value": null,
+          "serialized": "02c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095ec75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb85400000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "kind 2 that reproduces the root but whose other leaf differs from the key at a level of the walk",
+          "root": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "absent",
+          "value": null,
+          "serialized": "028000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff828000000000000000000000000000000000000000000000000000000000000000000000010a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "the right hashes under a wrong level",
+          "root": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "01",
+          "serialized": "010100000000000000000000000000000000000000000000000000000000000000c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "verify"
+        },
+        {
+          "reason": "a wrong value",
+          "root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "claim": "present",
+          "value": "04",
+          "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+          "rejected_at": "verify"
+        }
+      ],
+      "note": "rejected_at says whether the bytes fail to decode or decode and fail verification. Every case MUST be rejected for the stated claim."
+    },
+    {
+      "id": "CV-PATH-1",
+      "purpose": "The path-native verifier accepts the vector key supplied as a path; the key-hashing verifier rejects the same bytes used as a key.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [],
+      "resulting_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "4000000000000000000000000000000000000000000000000000000000000000": "03",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "expected_leaf_hashes": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+        "4000000000000000000000000000000000000000000000000000000000000000": "c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e",
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+      },
+      "expected_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "expected_inclusion_proof": {
+        "key": "4000000000000000000000000000000000000000000000000000000000000000",
+        "present": true,
+        "value": "03",
+        "kind": 1,
+        "levels": [
+          0,
+          1
+        ],
+        "levels_bitmap": "c000000000000000000000000000000000000000000000000000000000000000",
+        "siblings_deepest_first": [
+          "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82",
+          "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        ],
+        "other_leaf": null,
+        "serialized": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "serialized_len": 97
+      },
+      "note": "Same leaf set and proof as SMT-011.",
+      "path_native_result": "accept",
+      "key_hashing_result": "reject"
+    },
+    {
+      "id": "CV-PATH-2",
+      "purpose": "RootOfLeaves(paths, values) reproduces every SMT-001..021 expected_root.",
+      "applies_to": [
+        "SMT-001",
+        "SMT-002",
+        "SMT-003",
+        "SMT-004",
+        "SMT-005",
+        "SMT-006",
+        "SMT-007",
+        "SMT-008",
+        "SMT-009",
+        "SMT-010",
+        "SMT-011",
+        "SMT-012",
+        "SMT-013",
+        "SMT-014",
+        "SMT-015",
+        "SMT-016",
+        "SMT-017",
+        "SMT-018",
+        "SMT-019",
+        "SMT-020",
+        "SMT-021"
+      ],
+      "note": "Carries no leaf data: the harness runs each vector's resulting_state through the exported path API."
+    },
+    {
+      "id": "CV-APPLY-1",
+      "purpose": "A StateDiff mixing an EMPTY delete with a present-empty write.",
+      "initial_state": {
+        "0000000000000000000000000000000000000000000000000000000000000000": "01",
+        "8000000000000000000000000000000000000000000000000000000000000000": "02"
+      },
+      "operations": [
+        {
+          "op": "apply_statediff_entry",
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        },
+        {
+          "op": "apply_statediff_entry",
+          "key": "c000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": ""
+        }
+      ],
+      "resulting_state": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "02",
+        "c000000000000000000000000000000000000000000000000000000000000000": ""
+      },
+      "expected_leaf_hashes": {
+        "8000000000000000000000000000000000000000000000000000000000000000": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+        "c000000000000000000000000000000000000000000000000000000000000000": "5443cc4749999bba6fc04398c85771828a5defd026cabf89cf056b04e9d0f3ca"
+      },
+      "expected_root": "1324a8fa28712f578325ef19e3119052223aa2245bc69f231f4375181bd6cd65",
+      "root_before": "f24172d8d402833c0304e7c29fc721591f24bc51e65b48da9472c13d71125263",
+      "note": "",
+      "root_absent": "c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540",
+      "root_present_empty": "1324a8fa28712f578325ef19e3119052223aa2245bc69f231f4375181bd6cd65",
+      "assert_distinct": true
+    },
+    {
+      "id": "CV-APPLY-2",
+      "purpose": "Incremental application equals full recomputation at every step, across an insert, a two-entry StateDiff and a StateDiff with a delete and a present-empty write.",
+      "diff_steps": [
+        {
+          "diff": [
+            {
+              "key": "0000000000000000000000000000000000000000000000000000000000000000",
+              "new_value": "01"
+            }
+          ],
+          "resulting_state": {
+            "0000000000000000000000000000000000000000000000000000000000000000": "01"
+          },
+          "incremental_root": "103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82"
+        },
+        {
+          "diff": [
+            {
+              "key": "4000000000000000000000000000000000000000000000000000000000000000",
+              "new_value": "03"
+            },
+            {
+              "key": "8000000000000000000000000000000000000000000000000000000000000000",
+              "new_value": "02"
+            }
+          ],
+          "resulting_state": {
+            "0000000000000000000000000000000000000000000000000000000000000000": "01",
+            "4000000000000000000000000000000000000000000000000000000000000000": "03",
+            "8000000000000000000000000000000000000000000000000000000000000000": "02"
+          },
+          "incremental_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf"
+        },
+        {
+          "diff": [
+            {
+              "key": "0000000000000000000000000000000000000000000000000000000000000000",
+              "new_value": "EMPTY"
+            },
+            {
+              "key": "c000000000000000000000000000000000000000000000000000000000000000",
+              "new_value": ""
+            }
+          ],
+          "resulting_state": {
+            "4000000000000000000000000000000000000000000000000000000000000000": "03",
+            "8000000000000000000000000000000000000000000000000000000000000000": "02",
+            "c000000000000000000000000000000000000000000000000000000000000000": ""
+          },
+          "incremental_root": "314b688ed303df9581f313f5bf6f34b02360248e43efcc822d067e0ed62c61c3"
+        }
+      ],
+      "all_equal": true,
+      "note": "Each diff is applied in ascending key order."
+    },
+    {
+      "id": "CV-STATELESS-1",
+      "purpose": "Two deletes under one node, applied from the witnesses alone.",
+      "pre_state_root": "b1e6e3b924baca9e7c964a6abb76fc4da591a2887902feab67fdbdf73c034c5f",
+      "witnesses": [
+        {
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01",
+          "proof": "01c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f"
+        },
+        {
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "value": "03",
+          "proof": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f"
+        }
+      ],
+      "statediff": [
+        {
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        },
+        {
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        }
+      ],
+      "expected_post_state_root": "477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f",
+      "note": "The right subtree is never opened: only its hash is known, and it becomes the root. No witness says whether it is a leaf or a node."
+    },
+    {
+      "id": "CV-STATELESS-2",
+      "purpose": "A delete, then an insert that lands beside a subtree no witness opened.",
+      "pre_state_root": "b1e6e3b924baca9e7c964a6abb76fc4da591a2887902feab67fdbdf73c034c5f",
+      "witnesses": [
+        {
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "value": "01",
+          "proof": "01c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f"
+        },
+        {
+          "key": "2000000000000000000000000000000000000000000000000000000000000000",
+          "value": null,
+          "proof": "02c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095e477de94abf9e20418e011167c528063c7ad2c2e91ea5832ff49288fe13c60d1f0000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        }
+      ],
+      "statediff": [
+        {
+          "key": "0000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        },
+        {
+          "key": "2000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "09"
+        }
+      ],
+      "expected_post_state_root": "766739d2dddea5aed56efcf6aa25bca73a2dcae10cb8c5296a3cd93a52257e4e",
+      "note": "0x20..'s walk in the pre-state ends at K_A. After K_A is deleted, 0x20.. meets K_C's leaf, known only as a sibling hash at level 1; the two differ at bit 1."
+    },
+    {
+      "id": "CV-STATELESS-3",
+      "purpose": "A read of an absent key, an update, an insert and a delete in one input.",
+      "pre_state_root": "02369f87953d4d10598cd2aeb6261455cb80838eea16e3ffdaac0e571ac7d8bf",
+      "witnesses": [
+        {
+          "key": "2000000000000000000000000000000000000000000000000000000000000000",
+          "value": null,
+          "proof": "02c000000000000000000000000000000000000000000000000000000000000000c33281a0f677f0fab0cfe8123b04ce35080e7beae083485eb89d2eeaa397095ec75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb85400000000000000000000000000000000000000000000000000000000000000000000000012767f15c8af2f2c7225d5273fdd683edc714110a987d1054697c348aed4e6cc7"
+        },
+        {
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "value": "03",
+          "proof": "01c000000000000000000000000000000000000000000000000000000000000000103f63d2837eb4e82df28dbb08b497923844ac66e61564b1608bd356ae30ff82c75c2bba045ed37be3f476dc07c896aa3a389fc6e69e56bc10c822a60feb8540"
+        },
+        {
+          "key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "value": "02",
+          "proof": "018000000000000000000000000000000000000000000000000000000000000000e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb"
+        },
+        {
+          "key": "c000000000000000000000000000000000000000000000000000000000000000",
+          "value": null,
+          "proof": "028000000000000000000000000000000000000000000000000000000000000000e313883cb44e580eca268251c04b8a87341be2b12ac4ce9a7ed2cf146e401dfb8000000000000000000000000000000000000000000000000000000000000000000000010a1e2736777f80a62beb2df72b649878481c0ca10194b832b5136befbae54017"
+        }
+      ],
+      "statediff": [
+        {
+          "key": "4000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "EMPTY"
+        },
+        {
+          "key": "8000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "0b"
+        },
+        {
+          "key": "c000000000000000000000000000000000000000000000000000000000000000",
+          "new_value": "0e"
+        }
+      ],
+      "expected_post_state_root": "1e3b8096a7af6bcb1a5efda212d42735e399580f972ddc1f3419c2f866eb7d7f",
+      "note": "Witnesses cover every key read or written, ascending by key, each proved against the pre-state root."
+    }
+  ]
+}

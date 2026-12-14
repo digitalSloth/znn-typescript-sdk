@@ -1,8 +1,11 @@
+import { Buffer } from "buffer";
 import { MEMORY_POOL_PAGE_SIZE, RPC_MAX_PAGE_SIZE } from "../config.js";
 import {
     AccountBlockTemplate, AccountInfo,
     AccountBlock, AccountBlockList,
     Momentum, MomentumList,
+    MomentumHeaderList,
+    ProducerSchedule,
     DetailedMomentumList,
     StateProof
 } from "../model/nom/index.js";
@@ -170,6 +173,36 @@ export class LedgerApi extends Api {
             count
         ]);
         return MomentumList.fromJson(response);
+    }
+
+    /**
+     * Signed headers of up to `count` momentums from `height`,
+     * ascending.
+     */
+    async getMomentumHeaders(
+        height: number,
+        count: number = RPC_MAX_PAGE_SIZE
+    ): Promise<MomentumHeaderList> {
+        this.validateMin(height, 1, "height");
+        this.validateMax(count, RPC_MAX_PAGE_SIZE, "count");
+
+        const response = await this.client.sendRequest("ledger.getMomentumHeaders", [
+            height,
+            count
+        ]);
+        return MomentumHeaderList.fromJson(response);
+    }
+
+    /**
+     * The schedule the momentum commits to in its nextScheduleHash: the
+     * schedule of the tick after its own. null when the node does not
+     * know the momentum.
+     */
+    async getProducerSchedule(momentumHash: Hash): Promise<ProducerSchedule | null> {
+        const response = await this.client.sendRequest("ledger.getProducerSchedule", [
+            momentumHash.toString()
+        ]);
+        return response == null ? null : ProducerSchedule.fromJson(response);
     }
 
     async getMomentumsByPage(
