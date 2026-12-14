@@ -55,6 +55,8 @@ try {
 
 Paged methods default to the RPC maximum page size.
 
+`SettlementPauseInfo` lists each scope with the height its last pause ends: `submitEndHeight` and `relayEndHeight`, and per domain a `status`. `SettlementTimeChallenge` carries `dueHeight`, the first frontier height at which the apply passes, and `expiresAtHeight` with `isExpired`: after that height a call on the scope starts a new challenge. `SettlementAssetInfo` carries `cumulativeCredited` beside `cumulativeDeposited`.
+
 ---
 
 ## Sending transactions
@@ -95,7 +97,7 @@ The builders validate their inputs against the checks Settlement runs at send be
 
 The contract restricts these calls. Several are time-challenged.
 
-`registerDomain`, `setDomainConfig`, `setAssetConfig`, `setApprovedDAModes`, `pause`, `initiateEscapeHatch`, `registerExecutor` and `setPeripheryConfig`. A pillar's producer address sends `registerExecutor(executorAddress)`.
+`registerDomain`, `setDomainConfig`, `setAssetConfig`, `setApprovedDAModes`, `pause`, `registerExecutor` and `setPeripheryConfig`. A pillar's producer address sends `registerExecutor(executorAddress)`.
 
 ```typescript
 import { settlement } from 'znn-typescript-sdk';
@@ -111,7 +113,6 @@ const block = zenon.embedded.settlement.registerDomain({
     foreignProfile: settlement.ForeignProfile.NONE,
     profileConfig,
     chainBinding,
-    minExecutors: 2,
     proposerPolicy: settlement.ProposerPolicy.SINGLE,
     finalityModel: settlement.FinalityModel.PROOF_VERIFIED,
     status: settlement.DomainStatus.ACTIVE,
@@ -131,7 +132,7 @@ settlement.settlementChallengeKey('SetDomainConfig', params); // "SetDomainConfi
 settlement.settlementParamsHash('SetDomainConfig', params);
 ```
 
-The supported methods are `RegisterDomain`, `SetDomainConfig`, `SetAssetConfig`, `SetApprovedDAModes`, `InitiateEscapeHatch` and `SetPeripheryConfig`.
+The supported methods are `RegisterDomain`, `SetDomainConfig`, `SetAssetConfig`, `SetApprovedDAModes` and `SetPeripheryConfig`.
 
 ---
 
@@ -160,8 +161,10 @@ await zenon.send(api.chunkedInputFinalize(domainId, plan.payloadHash, plan.fee),
 `ChunkedInputPlan` also reports:
 
 - `sendCount`: `chunkCount + 2`.
-- `needsFusedPlasma`: `true` when any send needs more plasma than proof of work can supply (`settlement.MAX_POW_PLASMA`).
+- `powPlasmaCap`: the proof-of-work cap the plan assumes, `settlement.MAX_POW_PLASMA` (94 500). It is a practical cap, not a protocol limit: Dynamic Plasma admits far more, at a difficulty a user's machine cannot reach in time.
+- `needsFusedPlasma`: `true` when any send needs more plasma than `powPlasmaCap`.
 - `qsrPerChunkInFlight` and `chunksInFlight`: how much QSR to fuse, and how many of the largest chunk sends the available plasma covers at once.
+- Every plasma figure of the plan (`startPlasma`, `finalizePlasma`, `maxChunkPlasma` and each chunk's `plasma`) is base plasma at the floor price. `qsrPerChunkInFlight` and `chunksInFlight` are computed at the floor price too. Dynamic Plasma scales it up by the momentum's work or fusion price, so a block above the floor price needs proportionally more.
 
 Limits: `MaxChunkData` is 15 KiB. A chunked input expires after `ChunkedInputExpiryWindow` (2880) momentums. The plan does not check the domain's `max_chunked_payload`; Settlement checks it at the start's receive.
 
@@ -169,22 +172,27 @@ Limits: `MaxChunkData` is 15 KiB. A chunked input expires after `ChunkedInputExp
 
 ## Proof-verified storage reads
 
-`SettlementStorage` reads Settlement's contract storage through `ledger.getProof` and verifies each proof against the momentum's `StateRoot` (see [State Root](./state-root.md)). The height must hold a version 3 momentum the node still retains.
+`SettlementStorage` reads Settlement's contract storage through `ledger.getProof` and verifies each proof against the `StateRoot` of a header taken from `ledger.getMomentumHeaders`, whose hash is recomputed (see [State Root](./state-root.md)). The height must hold a version 3 momentum the node still retains, and the node must serve `ledger.getMomentumHeaders`.
 
 ```typescript
 const storage = new settlement.SettlementStorage(zenon.ledger);
 
 const read = await storage.read(height, settlement.SettlementKeys.domainInputCounter(3));
-// { height, root, present, value }
+// { height, momentumHash, root, present, value, verified }
 
 const domain = await storage.readVariable(height, settlement.SettlementKeys.domainRecord(3), 'domainRecord');
 const processed = await storage.isOutboxProcessed(height, outboxId);
-const challenge = await storage.readTimeChallenge(height, 'SetDomainConfig/3');
+const batch = await storage.readBatch(3, 0n); // at the latest header, or pass a height
+// { height, momentumHash, verified, preStateRoot, postStateRoot, receiptRoot, outboxRoot, daHash, finalizeAtHeight, isFinalized }, or null when absent
+const challenge = await storage.readSettlementChallenge(height, 'SetDomainConfig/3');
+// { scope, paramsHash, startHeight, delay }, or null when none is stored
 ```
 
 - `SettlementKeys` builds the storage key of every Settlement entry. `stateTreeKey(key)` turns a storage key into the state-tree key: `0x03 || SettlementContract || 0x04 || key`.
+- `new SettlementStorage(zenon.ledger, lightClient)` reads through a `state.LightClient`: every result then carries `verified: true`, and a header that is not proven final from the client's checkpoint throws `SettlementProofError`. See [State Root](./state-root.md) for the rule and its limits.
+- `verified` is `false` with the default header source: the root is the one in the momentum the node names, with the hash recomputed and no producer check. `isFinalized` is `height >= finalizeAtHeight`, computed at the height read, never taken from the node.
 - Reads are point lookups. A proof cannot enumerate a prefix.
-- A failed check throws `SettlementProofError` with the name of the check: no momentum at the height, no `StateRoot` on the momentum, a proof root that differs from the header, or a proof that does not verify.
+- A failed check throws `SettlementProofError` with the name of the check: no header at the height, a header below version 3 or whose hash does not match its fields, no `StateRoot` on the header, a proof root that differs from the header, or a proof that does not verify.
 
 ---
 
@@ -228,7 +236,9 @@ const root = settlement.outboxProofRoot(message, proof);       // compare with t
 
 The specs run against fixtures generated by go-zenon tests, not hand-written ones:
 
-- `test/fixtures/settlement-go.json`: ABI-encoded calldata and challenge hashes.
-- `test/fixtures/settlement-state-go.json`: stored variables with state proofs and the state root.
+- `test/fixtures/settlement-go.json`: ABI-encoded calldata, challenge hashes and plasma constants.
+- `test/fixtures/settlement-state-go.json`: stored variables with state proofs, the state root and one storage key per `SettlementKeys` builder.
 - `test/fixtures/settlement-rpc-go.json`: RPC results.
 - `test/fixtures/settlement-withdrawal-go.json`: outbox ids, withdrawal messages and proofs.
+
+`test/fixtures/serialization-conformance-v1.json` is a copy of zeno-executor's serialization suite, pinned by SHA-256. Its `BatchCommitment` vectors run through `decodeBatchCommitment`; the DAMode and `submittedAtHeight` rejections are skipped, because Settlement enforces them outside the decoder.

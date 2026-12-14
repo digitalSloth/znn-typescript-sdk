@@ -6,6 +6,7 @@ import { LedgerApi } from "../../src/api/ledger.js";
 import { Client } from "../../src/client/interfaces.js";
 import { MomentumHeader } from "../../src/model/nom/index.js";
 import { Address, Hash } from "../../src/model/primitives/index.js";
+import { SettlementKeys, SettlementProofError, SettlementStorage } from "../../src/settlement/index.js";
 import {
     LIGHT_NETWORKS,
     LightClient,
@@ -191,6 +192,18 @@ describe("LightClient over the vector chain", () => {
         expect(LightClient.forNetwork(ledgerOf(nodeFor(chain)), "mainnet", slot5.hash)).to.be.instanceOf(LightClient);
     });
 
+    it("refuses a read through storage on an invented header with a SettlementProofError", async () => {
+        const invented = chain.map((h) => (h.height === FIRST_OF_NEXT_TICK ? resign(h, { stateRoot: "ab".repeat(32) }) : h));
+        const ledger = ledgerOf(nodeFor(invented));
+        const storage = new SettlementStorage(ledger, new LightClient(ledger, params, slot5.hash));
+        try {
+            await storage.read(FIRST_OF_NEXT_TICK, SettlementKeys.domainCounter());
+            expect.fail("expected SettlementProofError");
+        } catch (e) {
+            expect(e).to.be.instanceOf(SettlementProofError);
+        }
+    });
+
     it("refuses an empty checkpoint header list", async () => {
         const node = new ChainNode(chain, () => T1Json, false, new Set([slot5.height]));
         await expectCode(clientFor(node).headerAt(FIRST_OF_NEXT_TICK), "ErrHeaderHash");
@@ -241,6 +254,10 @@ describe("a hostile momentum data field", () => {
         await expectTypeError(new NodeHeaderSource(ledgerOf(new HostileNode())).latest());
         const client = new LightClient(ledgerOf(new HostileNode()), params, slot5.hash);
         await expectTypeError(client.latest());
+    });
+
+    it("is refused by readBatch without a height", async () => {
+        await expectTypeError(new SettlementStorage(ledgerOf(new HostileNode())).readBatch(3, 0n));
     });
 });
 

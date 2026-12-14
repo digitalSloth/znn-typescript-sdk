@@ -69,6 +69,7 @@ npm test
 - Always run tests after making code changes.
 - Coverage is tracked with **c8**: `npm run cover`.
 - The test command uses `mocha -r tsx 'test/**/*.spec.ts'`.
+- `npx mocha <file>` still runs the whole suite, because `.mocharc.json` adds `test/**/*.spec.ts`. Run one file with `npx mocha --no-config -r tsx <file>`.
 
 ---
 

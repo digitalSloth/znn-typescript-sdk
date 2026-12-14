@@ -1,3 +1,4 @@
+import { Buffer } from "buffer";
 import { sha3_256 } from "@noble/hashes/sha3";
 import { concat } from "../utilities/bytes.js";
 import { Address } from "../model/primitives/address.js";

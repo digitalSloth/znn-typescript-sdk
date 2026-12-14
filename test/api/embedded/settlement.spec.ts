@@ -68,7 +68,7 @@ describe("SettlementApi block builders", () => {
                 domainId: 3, domainClass: 0, runtimeKind: 0, genesisStateRoot: hashA, runtimeConfig,
                 inputSource: 0, execProfile: 2, foreignProfile: 0,
                 profileConfig: bytesA, chainBinding: new Uint8Array(),
-                minExecutors: 2, proposerPolicy: 0,
+                proposerPolicy: 0,
                 finalityModel: 2, status: 0,
                 withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
             })],
@@ -76,7 +76,6 @@ describe("SettlementApi block builders", () => {
             ["SetAssetConfig", () => api.setAssetConfig(3, hashB, big1)],
             ["SetApprovedDAModes", () => api.setApprovedDAModes(3, [0])],
             ["Pause", () => api.pause(3, true, 1, false)],
-            ["InitiateEscapeHatch", () => api.initiateEscapeHatch(3)],
             ["Deposit", () => api.deposit(3, hashA, 500000n, ZNN_ZTS, 1n)],
             ["RelayMessage", () => api.relayMessage(3, 9n, bytesA, bytesA)],
             ["ChunkedInputStart", () => api.chunkedInputStart(3, hashA, 500000n, hashB, 40000n, 3)],
@@ -92,6 +91,11 @@ describe("SettlementApi block builders", () => {
                 expect(dataOf(block)).to.equal(goData(method));
             });
         }
+
+        it("has a calldata case for every method go-zenon's dumper writes", () => {
+            expect(cases.map(([method]) => method).sort())
+                .to.deep.equal(fixture.calls.map((c) => c.method).sort());
+        });
     });
 
     describe("block shape", () => {
@@ -185,6 +189,13 @@ describe("SettlementApi block builders", () => {
             expect(() => api.buyStorage(3, hashA, 0n, 0n)).to.throw();
             expect(() => api.setApprovedDAModes(3, [])).to.throw();
         });
+
+        it("refuses a DA mode set that is not distinct listed modes", () => {
+            expect(() => api.setApprovedDAModes(3, [256])).to.throw("distinct listed DAMode");
+            expect(() => api.setApprovedDAModes(3, [1])).to.throw("distinct listed DAMode");
+            expect(() => api.setApprovedDAModes(3, [0, 0])).to.throw("distinct listed DAMode");
+            expect(() => api.setApprovedDAModes(3, [0])).to.not.throw();
+        });
     });
 });
 
@@ -195,27 +206,33 @@ const specFields = {
 };
 
 describe("settlement time-challenge hashes", () => {
-    const expectHash = (method: string, actual: Hash) =>
-        expect(actual.toString()).to.equal(fixture.paramsHashes[method]);
+    const challenged: Record<string, () => Hash> = {
+        RegisterDomain: () => settlementParamsHash("RegisterDomain", {
+            ...specFields, domainId: 3,
+            withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
+        }),
+        SetDomainConfig: () => settlementParamsHash("SetDomainConfig", {
+            domainId: 3, withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
+        }),
+        SetAssetConfig: () => settlementParamsHash("SetAssetConfig", {
+            domainId: 3, assetId: hashB, maxBatchWithdrawal: big1,
+        }),
+        SetApprovedDAModes: () => settlementParamsHash("SetApprovedDAModes", {
+            domainId: 3, modes: Uint8Array.of(0),
+        }),
+        SetPeripheryConfig: () => settlementParamsHash("SetPeripheryConfig", {
+            znnPerByteOfPayload: big1, znnPerByteOfState: big2, fallbackDelay: 60n,
+        }),
+    };
 
     it("matches go-zenon for every challenged method", () => {
-        expectHash("RegisterDomain", settlementParamsHash("RegisterDomain", {
-            ...specFields, domainId: 3, minExecutors: 2,
-            withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
-        }));
-        expectHash("SetDomainConfig", settlementParamsHash("SetDomainConfig", {
-            domainId: 3, withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n,
-        }));
-        expectHash("SetAssetConfig", settlementParamsHash("SetAssetConfig", {
-            domainId: 3, assetId: hashB, maxBatchWithdrawal: big1,
-        }));
-        expectHash("SetApprovedDAModes", settlementParamsHash("SetApprovedDAModes", {
-            domainId: 3, modes: Uint8Array.of(0),
-        }));
-        expectHash("InitiateEscapeHatch", settlementParamsHash("InitiateEscapeHatch", { domainId: 3 }));
-        expectHash("SetPeripheryConfig", settlementParamsHash("SetPeripheryConfig", {
-            znnPerByteOfPayload: big1, znnPerByteOfState: big2, fallbackDelay: 60n,
-        }));
+        for (const [method, build] of Object.entries(challenged)) {
+            expect(build().toString(), method).to.equal(fixture.paramsHashes[method]);
+        }
+    });
+
+    it("has a case for every challenged method go-zenon's dumper writes", () => {
+        expect(Object.keys(challenged).sort()).to.deep.equal(Object.keys(fixture.paramsHashes).sort());
     });
 
     it("builds the challenge key each method is scoped under", () => {
@@ -227,7 +244,6 @@ describe("settlement time-challenge hashes", () => {
         })).to.equal(`SetAssetConfig/3/${hashB.toString()}`);
         expect(settlementChallengeKey("SetApprovedDAModes", { domainId: 4, modes: Uint8Array.of(0) }))
             .to.equal("SetApprovedDAModes/4");
-        expect(settlementChallengeKey("InitiateEscapeHatch", { domainId: 3 })).to.equal("InitiateEscapeHatch");
         expect(settlementChallengeKey("SetPeripheryConfig", {
             znnPerByteOfPayload: 1n, znnPerByteOfState: 1n, fallbackDelay: 1n,
         })).to.equal("SetPeripheryConfig");
@@ -262,5 +278,41 @@ describe("computeStfSpecHash", () => {
         });
         const preimage = Buffer.from("01" + "11".repeat(32) + "00000000" + "02030405" + "00000000" + "00000000", "hex");
         expect(hash.toString()).to.equal(Buffer.from(sha3_256(preimage)).toString("hex"));
+    });
+});
+
+describe("settlementParamsHash rejects out-of-range integers", () => {
+    const register = (over: Record<string, unknown>) => () =>
+        settlementParamsHash("RegisterDomain", {
+            ...specFields, domainId: 3, withdrawalDelay: 100800n, runtimeUpgradeDelay: 201600n, ...over,
+        } as any);
+    const assetConfig = (maxBatchWithdrawal: bigint) => () =>
+        settlementParamsHash("SetAssetConfig", { domainId: 3, assetId: hashB, maxBatchWithdrawal });
+
+    for (const value of [-1, 256, 1.5, NaN]) {
+        it(`runtimeKind ${value}`, () => {
+            expect(register({ runtimeKind: value })).to.throw(RangeError, "runtimeKind");
+        });
+    }
+    for (const value of [-1, 2 ** 32, 1.5, NaN]) {
+        it(`domainId ${value}`, () => {
+            expect(register({ domainId: value })).to.throw(RangeError, "domainId");
+        });
+    }
+    for (const value of [-1n, 2n ** 64n]) {
+        it(`withdrawalDelay ${value}`, () => {
+            expect(register({ withdrawalDelay: value })).to.throw(RangeError, "withdrawalDelay");
+        });
+    }
+    for (const value of [-1n, 2n ** 256n]) {
+        it(`maxBatchWithdrawal ${value}`, () => {
+            expect(assetConfig(value)).to.throw(RangeError, "maxBatchWithdrawal");
+        });
+    }
+
+    it("accepts the maximum of each width", () => {
+        expect(register({ runtimeKind: 255, domainId: 2 ** 32 - 1, withdrawalDelay: 2n ** 64n - 1n })())
+            .to.be.instanceOf(Hash);
+        expect(assetConfig(2n ** 256n - 1n)()).to.be.instanceOf(Hash);
     });
 });

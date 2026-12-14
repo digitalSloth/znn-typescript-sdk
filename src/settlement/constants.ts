@@ -10,7 +10,7 @@ export const ChunkedInputExpiryWindow = 2880;
 // WASM default of runtimeConfig.max_input_gas; Settlement enforces the domain's value at the receive.
 export const MaxInputGas = 100_000_000n;
 // Steps in one MerkleProof, for any batch root.
-export const MaxMerkleProofDepth = 32;
+export const MaxMerkleProofDepth = 22;
 // Asset entries in one batch commitment's asset flow summary.
 export const MaxAssetsPerBatch = 16;
 // Percent of each settled fee burned.
@@ -29,7 +29,8 @@ export const BatchState = { SUBMITTED: 0 } as const;
 export const ExecutorStatus = { ACTIVE: 0 } as const;
 export const PauseScope = { PAUSE_SUBMIT: 0, PAUSE_RELAY: 1 } as const;
 export const UpgradePolicy = { IMMUTABLE: 0, OWNER_UPGRADEABLE: 1 } as const;
-// Best-effort Sentinel/libp2p publication is the only Phase 1 value.
+// Best-effort off-chain publication, content-addressed by DAHash,
+// is the only approved value.
 export const DAMode = { BEST_EFFORT: 0 } as const;
 // Which meter a runtimeConfig's storage fees charge.
 export const StorageFees = { SETTLEMENT_QUOTA: 0, RUNTIME: 1 } as const;

@@ -1,7 +1,9 @@
 import { Buffer } from "buffer";
-import { BlockTypeEnum } from "../nom/accountBlock.js";
+import { BlockTypeEnum, MAX_DATA_BYTES } from "../nom/accountBlock.js";
 import { Address, Hash } from "../primitives/index.js";
 import { Model } from "../base.js";
+import { boundedBigInt } from "../../utilities/bignumber.js";
+import { boundedBase64 } from "../../utilities/bytes.js";
 
 export class PlasmaInfo extends Model {
     constructor(
@@ -16,7 +18,7 @@ export class PlasmaInfo extends Model {
         return new PlasmaInfo(
             json.currentPlasma,
             json.maxPlasma,
-            BigInt(json.qsrAmount.toString())
+            boundedBigInt(json.qsrAmount, "qsrAmount")
         );
     }
 }
@@ -33,7 +35,7 @@ export class FusionEntryList extends Model {
 
     static fromJson(json: {[key: string]: any}): FusionEntryList {
         return new FusionEntryList(
-            BigInt(json.qsrAmount.toString()),
+            boundedBigInt(json.qsrAmount, "qsrAmount"),
             json.count,
             json.list.map(FusionEntry.fromJson)
         );
@@ -53,7 +55,7 @@ export class FusionEntry extends Model {
 
     static fromJson(json: {[key: string]: any}): FusionEntry {
         return new FusionEntry(
-            BigInt(json.qsrAmount.toString()),
+            boundedBigInt(json.qsrAmount, "qsrAmount"),
             Address.parse(json.beneficiary),
             json.expirationHeight,
             Hash.parse(json.id),
@@ -86,7 +88,7 @@ export class GetRequiredPowParam extends Model {
             Address.parse(json.address),
             json.blockType,
             json.toAddress != null ? Address.parse(json.toAddress) : undefined,
-            json.data != null ? Buffer.from(json.data, "base64") : undefined
+            json.data != null ? boundedBase64(json.data, MAX_DATA_BYTES, "data") : undefined
         );
     }
 }

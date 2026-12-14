@@ -1,6 +1,9 @@
-import { Buffer } from "buffer";
 import { Address, Hash, TokenStandard } from "../primitives/index.js";
 import { Model } from "../base.js";
+import { boundedBigInt } from "../../utilities/bignumber.js";
+import { boundedBase64 } from "../../utilities/bytes.js";
+
+const MAX_HASH_LOCK_BYTES = 32; // go-zenon HashTypeDigestSizes
 
 export class HtlcInfo extends Model {
     constructor(
@@ -23,11 +26,11 @@ export class HtlcInfo extends Model {
             Address.parse(json.timeLocked),
             Address.parse(json.hashLocked),
             TokenStandard.parse(json.tokenStandard),
-            BigInt(json.amount.toString()),
+            boundedBigInt(json.amount, "amount"),
             json.expirationTime,
             json.hashType,
             json.keyMaxSize,
-            Buffer.from(json.hashLock, "base64")
+            boundedBase64(json.hashLock, MAX_HASH_LOCK_BYTES, "hashLock")
         );
     }
 }

@@ -148,6 +148,14 @@ export default defineConfig([
         }
     },
 
+    // Source files import Buffer from "buffer" for browser builds
+    {
+        files: ["src/**/*.ts"],
+        rules: {
+            "no-restricted-globals": ["error", { name: "Buffer", message: "import { Buffer } from \"buffer\"" }],
+        },
+    },
+
     // Special configuration for CLI files
     {
         files: ["**/cli/**/*.ts"],

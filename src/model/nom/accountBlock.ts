@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
-import { BigNumberish } from "../../utilities/bignumber.js";
+import { BigNumberish, checkNumeric } from "../../utilities/bignumber.js";
 import {
     Address,
     Hash, EMPTY_HASH,
@@ -9,7 +9,69 @@ import {
 import { Model } from "../base.js";
 import { Token } from "./token.js";
 import { getChainIdentifier } from "../../config.js";
-import { arrayify } from "../../utilities/bytes.js";
+import { arrayify, boundedBase64 } from "../../utilities/bytes.js";
+
+export const MAX_DATA_BYTES = 16_384; // go-zenon constants.MaxDataLength
+// An Ed25519 public key is 32 bytes and a signature 64.
+const MAX_KEY_OR_SIGNATURE_BYTES = 128;
+const MAX_DESCENDANT_DEPTH = 100; // go-zenon nom.MaxDescendantDepth
+
+function isPlainObject(value: unknown): value is {[key: string]: any} {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Checks the wire form of an account block reply before any field is
+ * parsed: amounts and supplies by length, and the descendant and
+ * paired block chains by shape and depth.
+ */
+function checkWire(json: unknown, depth: number): void {
+    if (!isPlainObject(json)) {
+        throw new TypeError("account block must be an object");
+    }
+    checkNumeric(json.amount, "amount");
+    if (json.token !== null && json.token !== undefined) {
+        if (!isPlainObject(json.token)) {
+            throw new TypeError("token must be an object");
+        }
+        checkNumeric(json.token.totalSupply, "token.totalSupply");
+        checkNumeric(json.token.maxSupply, "token.maxSupply");
+    }
+    const descendants = json.descendantBlocks;
+    if (descendants !== null && descendants !== undefined) {
+        if (!Array.isArray(descendants)) {
+            throw new TypeError("descendantBlocks must be an array");
+        }
+        if (descendants.length > 0 && depth + 1 > MAX_DESCENDANT_DEPTH) {
+            throw new RangeError(`descendantBlocks are nested deeper than ${MAX_DESCENDANT_DEPTH}`);
+        }
+        for (const entry of descendants) {
+            if (!isPlainObject(entry)) {
+                throw new TypeError("descendantBlocks entry must be an object");
+            }
+            checkWire(entry, depth + 1);
+        }
+    }
+    const paired = json.pairedAccountBlock;
+    if (paired !== null && paired !== undefined) {
+        if (depth + 1 > MAX_DESCENDANT_DEPTH) {
+            throw new RangeError(`pairedAccountBlock is nested deeper than ${MAX_DESCENDANT_DEPTH}`);
+        }
+        checkWire(paired, depth + 1);
+    }
+}
+
+function decodeData(value: unknown): Buffer {
+    return value === null || value === ""
+        ? Buffer.from([])
+        : boundedBase64(value, MAX_DATA_BYTES, "data");
+}
+
+function decodeKeyOrSignature(value: unknown, field: string): Buffer {
+    return value
+        ? boundedBase64(value, MAX_KEY_OR_SIGNATURE_BYTES, field)
+        : Buffer.from([]);
+}
 
 export enum BlockTypeEnum {
     Unknown = 0,
@@ -105,6 +167,7 @@ export class AccountBlockTemplate extends Model {
     }
 
     static fromJson(json: {[key: string]: any}): AccountBlockTemplate {
+        checkNumeric(json.amount, "amount");
         return new AccountBlockTemplate({
             version: json.version,
             chainIdentifier: json.chainIdentifier,
@@ -118,14 +181,12 @@ export class AccountBlockTemplate extends Model {
             amount: BigInt(json.amount.toString()),
             tokenStandard: TokenStandard.parse(json.tokenStandard),
             fromBlockHash: Hash.parse(json.fromBlockHash),
-            data: json.data === null || json.data === ""
-                ? Buffer.from([])
-                : Buffer.from(json.data, "base64"),
+            data: decodeData(json.data),
             fusedPlasma: json.fusedPlasma,
             difficulty: json.difficulty,
             nonce: json.nonce,
-            publicKey: json.publicKey ? Buffer.from(json.publicKey, "base64") : Buffer.from([]),
-            signature: json.signature ? Buffer.from(json.signature, "base64") : Buffer.from([])
+            publicKey: decodeKeyOrSignature(json.publicKey, "publicKey"),
+            signature: decodeKeyOrSignature(json.signature, "signature")
         });
     }
 
@@ -230,6 +291,11 @@ export class AccountBlock extends AccountBlockTemplate {
     }
 
     static fromJson(json: {[key: string]: any}): AccountBlock {
+        checkWire(json, 0);
+        return AccountBlock.parse(json);
+    }
+
+    private static parse(json: {[key: string]: any}): AccountBlock {
         return new AccountBlock({
             version: json.version,
             chainIdentifier: json.chainIdentifier,
@@ -243,23 +309,21 @@ export class AccountBlock extends AccountBlockTemplate {
             amount: BigInt(json.amount.toString()),
             tokenStandard: TokenStandard.parse(json.tokenStandard),
             fromBlockHash: Hash.parse(json.fromBlockHash),
-            data: json.data === null || json.data === ""
-                ? Buffer.from([])
-                : Buffer.from(json.data, "base64"),
+            data: decodeData(json.data),
             fusedPlasma: json.fusedPlasma,
             difficulty: json.difficulty,
             nonce: json.nonce,
-            publicKey: json.publicKey ? Buffer.from(json.publicKey, "base64") : Buffer.from([]),
-            signature: json.signature ? Buffer.from(json.signature, "base64") : Buffer.from([]),
+            publicKey: decodeKeyOrSignature(json.publicKey, "publicKey"),
+            signature: decodeKeyOrSignature(json.signature, "signature"),
             token: json.token ? Token.fromJson(json.token) : undefined,
             descendantBlocks: json.descendantBlocks
-                ? json.descendantBlocks.map((block: {[key: string]: any}) => AccountBlock.fromJson(block))
+                ? json.descendantBlocks.map((block: {[key: string]: any}) => AccountBlock.parse(block))
                 : undefined,
             basePlasma: json.basePlasma,
             usedPlasma: json.usedPlasma,
             changesHash: json.changesHash ? Hash.parse(json.changesHash) : undefined,
             confirmationDetail: json.confirmationDetail ? AccountBlockConfirmationDetail.fromJson(json.confirmationDetail) : undefined,
-            pairedAccountBlock: json.pairedAccountBlock ? AccountBlock.fromJson(json.pairedAccountBlock) : undefined
+            pairedAccountBlock: json.pairedAccountBlock ? AccountBlock.parse(json.pairedAccountBlock) : undefined
         });
     }
 

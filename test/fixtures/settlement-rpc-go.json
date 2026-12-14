@@ -14,7 +14,6 @@
         "foreignProfile": 0,
         "profileConfig": "AQID",
         "chainBinding": "",
-        "minExecutors": 2,
         "proposerPolicy": 0,
         "finalityModel": 2,
         "status": 0,
@@ -27,17 +26,16 @@
         ],
         "pauseState": {
           "submitPaused": false,
-          "relayPaused": true
+          "relayPaused": true,
+          "submitEndHeight": 0,
+          "relayEndHeight": 4000
         },
         "inputCursor": {
           "consumedInputCount": 7,
           "nextBatchId": 2
         },
         "receivedInputCount": 11,
-        "inputChainHead": "b83ec7cb1f722c090e14cdb557e673bf1826afd11e224d6e94ab48112f07633a",
-        "escapeHatch": {
-          "triggeredAtHeight": 555
-        }
+        "inputChainHead": "b83ec7cb1f722c090e14cdb557e673bf1826afd11e224d6e94ab48112f07633a"
       },
       {
         "domainId": 4,
@@ -51,7 +49,6 @@
         "foreignProfile": 0,
         "profileConfig": "",
         "chainBinding": "",
-        "minExecutors": 0,
         "proposerPolicy": 0,
         "finalityModel": 0,
         "status": 0,
@@ -65,8 +62,7 @@
         "pauseState": null,
         "inputCursor": null,
         "receivedInputCount": 0,
-        "inputChainHead": "0000000000000000000000000000000000000000000000000000000000000000",
-        "escapeHatch": null
+        "inputChainHead": "0000000000000000000000000000000000000000000000000000000000000000"
       }
     ]
   },
@@ -75,6 +71,7 @@
     "assetId": "9150274889a799f4e795088f93ee134dd9571c6fa7940370d3e05692c6fe217f",
     "maxBatchWithdrawal": "100000000000000",
     "cumulativeDeposited": "500",
+    "cumulativeCredited": "150",
     "totalDeposited": "400",
     "pendingWithdrawalReserve": "30",
     "totalReleased": "20"
@@ -169,7 +166,6 @@
     "foreignProfile": 0,
     "profileConfig": "AQID",
     "chainBinding": "",
-    "minExecutors": 2,
     "proposerPolicy": 0,
     "finalityModel": 2,
     "status": 0,
@@ -182,17 +178,16 @@
     ],
     "pauseState": {
       "submitPaused": false,
-      "relayPaused": true
+      "relayPaused": true,
+      "submitEndHeight": 0,
+      "relayEndHeight": 4000
     },
     "inputCursor": {
       "consumedInputCount": 7,
       "nextBatchId": 2
     },
     "receivedInputCount": 11,
-    "inputChainHead": "b83ec7cb1f722c090e14cdb557e673bf1826afd11e224d6e94ab48112f07633a",
-    "escapeHatch": {
-      "triggeredAtHeight": 555
-    }
+    "inputChainHead": "b83ec7cb1f722c090e14cdb557e673bf1826afd11e224d6e94ab48112f07633a"
   },
   "domainInfoBare": {
     "domainId": 4,
@@ -206,7 +201,6 @@
     "foreignProfile": 0,
     "profileConfig": "",
     "chainBinding": "",
-    "minExecutors": 0,
     "proposerPolicy": 0,
     "finalityModel": 0,
     "status": 0,
@@ -220,8 +214,7 @@
     "pauseState": null,
     "inputCursor": null,
     "receivedInputCount": 0,
-    "inputChainHead": "0000000000000000000000000000000000000000000000000000000000000000",
-    "escapeHatch": null
+    "inputChainHead": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "emptyChallenges": {
     "count": 0,
@@ -264,13 +257,18 @@
   "pauseState": {
     "global": {
       "submitPaused": true,
-      "relayPaused": false
+      "relayPaused": false,
+      "submitEndHeight": 5000,
+      "relayEndHeight": 0
     },
     "domains": [
       {
         "domainId": 3,
+        "status": 1,
         "submitPaused": false,
-        "relayPaused": true
+        "relayPaused": true,
+        "submitEndHeight": 0,
+        "relayEndHeight": 4000
       }
     ]
   },
@@ -300,7 +298,9 @@
         "methodName": "SetAssetConfig/3/9150274889a799f4e795088f93ee134dd9571c6fa7940370d3e05692c6fe217f",
         "paramsHash": "470301436d8bdf0e9ac28f33a05da66135cd405782cb5ccf32280807f44b0988",
         "challengeStartHeight": 800,
-        "dueHeight": 1801
+        "dueHeight": 1800,
+        "expiresAtHeight": 4681,
+        "isExpired": false
       }
     ]
   }

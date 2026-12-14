@@ -25,7 +25,6 @@ export class Settlement extends EmbeddedContract {
 			{"name":"foreignProfile","type":"uint8"},
 			{"name":"profileConfig","type":"bytes"},
 			{"name":"chainBinding","type":"bytes"},
-			{"name":"minExecutors","type":"uint8"},
 			{"name":"proposerPolicy","type":"uint8"},
 			{"name":"finalityModel","type":"uint8"},
 			{"name":"status","type":"uint8"},
@@ -47,8 +46,6 @@ export class Settlement extends EmbeddedContract {
 			{"name":"isGlobal","type":"bool"},
 			{"name":"scope","type":"uint8"},
 			{"name":"active","type":"bool"}]},
-		{"type":"function","name":"InitiateEscapeHatch","inputs":[
-			{"name":"domainId","type":"uint32"}]},
 		{"type":"function","name":"Deposit","inputs":[
 			{"name":"domainId","type":"uint32"},
 			{"name":"targetContract","type":"hash"},
@@ -97,7 +94,6 @@ export class Settlement extends EmbeddedContract {
 			{"name":"foreignProfile","type":"uint8"},
 			{"name":"profileConfig","type":"bytes"},
 			{"name":"chainBinding","type":"bytes"},
-			{"name":"minExecutors","type":"uint8"},
 			{"name":"proposerPolicy","type":"uint8"},
 			{"name":"finalityModel","type":"uint8"},
 			{"name":"status","type":"uint8"},
@@ -255,11 +251,16 @@ export class Settlement extends EmbeddedContract {
 
 		{"type":"variable","name":"pauseState","inputs":[
 			{"name":"submitPaused","type":"bool"},
-			{"name":"relayPaused","type":"bool"}
+			{"name":"relayPaused","type":"bool"},
+			{"name":"submitHeight","type":"uint64"},
+			{"name":"relayHeight","type":"uint64"}
 		]},
 
-		{"type":"variable","name":"escapeHatchRecord","inputs":[
-			{"name":"triggeredAtHeight","type":"uint64"}
+		{"type":"variable","name":"settlementChallenge","inputs":[
+			{"name":"scope","type":"string"},
+			{"name":"paramsHash","type":"hash"},
+			{"name":"startHeight","type":"uint64"},
+			{"name":"delay","type":"uint64"}
 		]},
 
 		{"type":"variable","name":"assetRegistryEntry","inputs":[

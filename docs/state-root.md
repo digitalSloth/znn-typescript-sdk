@@ -95,7 +95,9 @@ A proof has exactly one valid encoding. The decoder rejects an unknown kind, a l
 
 `ledger.getMomentumHeaders(height, count)` serves each momentum's header, with the producer's key and signature: every input of the momentum hash, with `data` and `content` replaced by their hashes. `MomentumHeader.computeHash()` recomputes the hash as go-zenon does: `SHA3-256` over the version, chain identifier, previous hash, height, timestamp, data hash, content hash and changes hash (each integer 8 bytes big-endian), then, from version 2, the two plasma prices, then, from version 3, the `stateRoot` and `nextScheduleHash`.
 
-`NodeHeaderSource` refuses a header that is missing, below version 3 or does not hash to its own `hash`, and it reports `verified: false`. The root is then the one in the momentum the node names, with the hash recomputed and no producer check. A node that serves a self-consistent invented header passes.
+`NodeHeaderSource` is the default header source of `SettlementStorage`. It refuses a header that is missing, below version 3 or does not hash to its own `hash`, and it reports `verified: false`. The root is then the one in the momentum the node names, with the hash recomputed and no producer check. A node that serves a self-consistent invented header passes.
+
+Every `SettlementStorage` result carries `momentumHash` and `verified`. `verified` is `true` only when the header source proved the momentum final from a trusted checkpoint.
 
 A node without `ledger.getMomentumHeaders` fails every read with its RPC error. There is no fallback to `ledger.getMomentumsByHeight`.
 
@@ -107,6 +109,7 @@ A node without `ledger.getMomentumHeaders` fails every read with its RPC error. 
 
 ```typescript
 const client = new state.LightClient(zenon.ledger, state.LIGHT_NETWORKS.mainnet.params, checkpointHash);
+const storage = new settlement.SettlementStorage(zenon.ledger, client);
 ```
 
 `LightClient.forNetwork(ledger, 'mainnet', checkpointHash)` takes the network's parameters. `LIGHT_NETWORKS.mainnet.checkpoint` is `null` until a release fills it, so the caller passes a checkpoint from their own node. `forNetwork` throws `RangeError` without one.

@@ -61,15 +61,43 @@ describe("Settlement models", () => {
         expect(domain.profileConfig.equals(Buffer.from([1, 2, 3]))).to.equal(true);
         expect(domain.approvedDAModes).to.deep.equal([0]);
         expect(domain.pauseState!.relayPaused).to.equal(true);
-        expect(domain.escapeHatch!.triggeredAtHeight).to.equal(555);
-
+        expect(domain.pauseState!.relayEndHeight).to.equal(4000);
+        expect(SettlementPauseInfo.fromJson(fixture.pauseState).domains[0].status).to.equal(1);
+        expect(SettlementAssetInfo.fromJson(fixture.assetInfo).cumulativeCredited).to.equal(150n);
         const fees = SettlementFeeInfo.fromJson(fixture.feeInfo);
         expect(fees.totalFeesBurned).to.equal(300n);
         expect(SettlementFeeInfo.fromJson(fixture.feeInfoNoHead).pendingEpochHead).to.equal(null);
 
         expect(SettlementBatch.fromJson(fixture.batch).isFinalized).to.equal(true);
         expect(SettlementChunkedInputRecord.fromJson(fixture.chunkedInputRecord).expiresAtHeight).to.equal(2980);
-        expect(SettlementTimeChallengeList.fromJson(fixture.timeChallenges).list[0].dueHeight).to.equal(1801);
+        const challenge = SettlementTimeChallengeList.fromJson(fixture.timeChallenges).list[0];
+        expect(challenge.dueHeight).to.equal(1800);
+        expect(challenge.expiresAtHeight).to.equal(4681);
+        expect(challenge.isExpired).to.equal(false);
+    });
+
+    describe("byte field bounds", () => {
+        it("refuses a non-string byte field before allocating", () => {
+            expect(() => SettlementDomainInfo.fromJson({ ...fixture.domainInfo, runtimeConfig: { length: 1e9 } }))
+                .to.throw(TypeError);
+            expect(() => SettlementBatch.fromJson({ ...fixture.batch, proofData: 7 })).to.throw(TypeError);
+        });
+
+        it("accepts 16384 bytes and refuses one more base64 group", () => {
+            const profileConfig = Buffer.alloc(16_384, 7).toString("base64");
+            expect(profileConfig).to.have.length(21_848);
+            const exact = SettlementDomainInfo.fromJson({ ...fixture.domainInfo, profileConfig });
+            expect(exact.profileConfig.length).to.equal(16_384);
+            expect(() => SettlementDomainInfo.fromJson({ ...fixture.domainInfo, profileConfig: "A".repeat(21_852) }))
+                .to.throw(RangeError);
+            expect(() => SettlementDomainInfo.fromJson({ ...fixture.domainInfo, profileConfig: profileConfig + "\n" }))
+                .to.throw(RangeError);
+        });
+    });
+
+    it("refuses a byte field of 16385 bytes", () => {
+        const profileConfig = Buffer.alloc(16_385, 7).toString("base64");
+        expect(() => SettlementDomainInfo.fromJson({ ...fixture.domainInfo, profileConfig })).to.throw(RangeError);
     });
 
     it("treats null lists as empty", () => {

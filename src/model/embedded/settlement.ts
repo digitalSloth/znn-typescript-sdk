@@ -1,35 +1,57 @@
 import { Buffer } from "buffer";
 import { Address, Hash } from "../primitives/index.js";
 import { Model } from "../base.js";
+import { boundedBase64 } from "../../utilities/bytes.js";
 
 // u32 and u64 counters, ids and heights are `number`; token amounts are `bigint`.
 // Byte fields arrive base64-encoded, and a null byte field decodes as empty.
-const bytes = (value: string | null | undefined): Buffer => Buffer.from(value ?? "", "base64");
+// Each is a slice of one send's data, which go-zenon
+// constants.MaxDataLength caps at 16 384 bytes.
+const MAX_BYTES_FIELD = 16_384;
+const bytes = (value: unknown, field: string): Buffer =>
+    value === null || value === undefined ? Buffer.alloc(0) : boundedBase64(value, MAX_BYTES_FIELD, field);
 
 export class SettlementPauseState extends Model {
     constructor(
         public submitPaused: boolean,
-        public relayPaused: boolean
+        public relayPaused: boolean,
+        public submitEndHeight: number,
+        public relayEndHeight: number
     ) {
         super()
     }
 
     static fromJson(json: {[key: string]: any}): SettlementPauseState {
-        return new SettlementPauseState(json.submitPaused, json.relayPaused);
+        return new SettlementPauseState(
+            json.submitPaused,
+            json.relayPaused,
+            json.submitEndHeight,
+            json.relayEndHeight
+        );
     }
 }
 
 export class SettlementDomainPauseState extends Model {
     constructor(
         public domainId: number,
+        public status: number,
         public submitPaused: boolean,
-        public relayPaused: boolean
+        public relayPaused: boolean,
+        public submitEndHeight: number,
+        public relayEndHeight: number
     ) {
         super()
     }
 
     static fromJson(json: {[key: string]: any}): SettlementDomainPauseState {
-        return new SettlementDomainPauseState(json.domainId, json.submitPaused, json.relayPaused);
+        return new SettlementDomainPauseState(
+            json.domainId,
+            json.status,
+            json.submitPaused,
+            json.relayPaused,
+            json.submitEndHeight,
+            json.relayEndHeight
+        );
     }
 }
 
@@ -49,16 +71,6 @@ export class SettlementInputCursor extends Model {
     }
 }
 
-export class SettlementEscapeHatch extends Model {
-    constructor(public triggeredAtHeight: number) {
-        super()
-    }
-
-    static fromJson(json: {[key: string]: any}): SettlementEscapeHatch {
-        return new SettlementEscapeHatch(json.triggeredAtHeight);
-    }
-}
-
 export class SettlementDomainInfo extends Model {
     constructor(
         public domainId: number,
@@ -72,7 +84,6 @@ export class SettlementDomainInfo extends Model {
         public foreignProfile: number,
         public profileConfig: Buffer,
         public chainBinding: Buffer,
-        public minExecutors: number,
         public proposerPolicy: number,
         public finalityModel: number,
         public status: number,
@@ -84,8 +95,7 @@ export class SettlementDomainInfo extends Model {
         public pauseState: SettlementPauseState | null,
         public inputCursor: SettlementInputCursor | null,
         public receivedInputCount: number,
-        public inputChainHead: Hash,
-        public escapeHatch: SettlementEscapeHatch | null
+        public inputChainHead: Hash
     ) {
         super()
     }
@@ -97,13 +107,12 @@ export class SettlementDomainInfo extends Model {
             json.runtimeKind,
             Hash.parse(json.stfSpecHash),
             Hash.parse(json.genesisStateRoot),
-            bytes(json.runtimeConfig),
+            bytes(json.runtimeConfig, "runtimeConfig"),
             json.inputSource,
             json.execProfile,
             json.foreignProfile,
-            bytes(json.profileConfig),
-            bytes(json.chainBinding),
-            json.minExecutors,
+            bytes(json.profileConfig, "profileConfig"),
+            bytes(json.chainBinding, "chainBinding"),
             json.proposerPolicy,
             json.finalityModel,
             json.status,
@@ -115,8 +124,7 @@ export class SettlementDomainInfo extends Model {
             json.pauseState ? SettlementPauseState.fromJson(json.pauseState) : null,
             json.inputCursor ? SettlementInputCursor.fromJson(json.inputCursor) : null,
             json.receivedInputCount,
-            Hash.parse(json.inputChainHead),
-            json.escapeHatch ? SettlementEscapeHatch.fromJson(json.escapeHatch) : null
+            Hash.parse(json.inputChainHead)
         );
     }
 }
@@ -179,9 +187,9 @@ export class SettlementBatch extends Model {
             json.executorPillar,
             json.submittedAtHeight,
             json.finalizeAtHeight,
-            bytes(json.assetFlowSummary),
+            bytes(json.assetFlowSummary, "assetFlowSummary"),
             BigInt(json.feeTotal),
-            bytes(json.proofData),
+            bytes(json.proofData, "proofData"),
             json.state,
             json.isFinalized
         );
@@ -370,6 +378,7 @@ export class SettlementAssetInfo extends Model {
         public assetId: Hash,
         public maxBatchWithdrawal: bigint,
         public cumulativeDeposited: bigint,
+        public cumulativeCredited: bigint,
         public totalDeposited: bigint,
         public pendingWithdrawalReserve: bigint,
         public totalReleased: bigint
@@ -383,6 +392,7 @@ export class SettlementAssetInfo extends Model {
             Hash.parse(json.assetId),
             BigInt(json.maxBatchWithdrawal),
             BigInt(json.cumulativeDeposited),
+            BigInt(json.cumulativeCredited),
             BigInt(json.totalDeposited),
             BigInt(json.pendingWithdrawalReserve),
             BigInt(json.totalReleased)
@@ -438,7 +448,11 @@ export class SettlementTimeChallenge extends Model {
         public paramsHash: Hash,
         public challengeStartHeight: number,
         // The first frontier height at which the apply passes.
-        public dueHeight: number
+        public dueHeight: number,
+        // The first frontier height at which the apply no
+        // longer passes.
+        public expiresAtHeight: number,
+        public isExpired: boolean
     ) {
         super()
     }
@@ -448,7 +462,9 @@ export class SettlementTimeChallenge extends Model {
             json.methodName,
             Hash.parse(json.paramsHash),
             json.challengeStartHeight,
-            json.dueHeight
+            json.dueHeight,
+            json.expiresAtHeight,
+            json.isExpired
         );
     }
 }

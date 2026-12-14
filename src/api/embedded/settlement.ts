@@ -1,3 +1,4 @@
+import { Buffer } from "buffer";
 import { sha3_256 } from "@noble/hashes/sha3";
 import { Api } from "../base.js";
 import { RPC_MAX_PAGE_SIZE } from "../../config.js";
@@ -20,12 +21,11 @@ import {
 import { AccountBlockTemplate } from "../../model/nom/accountBlock.js";
 import { Settlement as SettlementContract } from "../../embedded/index.js";
 import { arrayify, BytesLike } from "../../utilities/bytes.js";
-import { MaxChunkData, MaxOnChainCommitmentSize } from "../../settlement/constants.js";
+import { DAMode, MaxChunkData, MaxOnChainCommitmentSize } from "../../settlement/constants.js";
 import type { StfSpecFields } from "../../settlement/params-hash.js";
 
 export interface RegisterDomainParams extends StfSpecFields {
     domainId: number;
-    minExecutors: number;
     proposerPolicy: number;
     finalityModel: number;
     status: number;
@@ -406,7 +406,6 @@ export class SettlementApi extends Api {
                 params.foreignProfile,
                 arrayify(params.profileConfig),
                 arrayify(params.chainBinding),
-                params.minExecutors,
                 params.proposerPolicy,
                 params.finalityModel,
                 params.status,
@@ -451,6 +450,10 @@ export class SettlementApi extends Api {
         if (modes.length === 0) {
             throw new Error("modes must not be empty");
         }
+        const listed: number[] = Object.values(DAMode);
+        if (modes.some((mode) => !listed.includes(mode)) || new Set(modes).size !== modes.length) {
+            throw new Error("modes must be distinct listed DAMode values");
+        }
 
         return AccountBlockTemplate.callContract(
             SETTLEMENT_ADDRESS,
@@ -474,15 +477,6 @@ export class SettlementApi extends Api {
                 scope,
                 active
             ])
-        );
-    }
-
-    initiateEscapeHatch(domainId: number): AccountBlockTemplate {
-        return AccountBlockTemplate.callContract(
-            SETTLEMENT_ADDRESS,
-            ZNN_ZTS,
-            0n,
-            SettlementContract.abi.encodeFunctionData("InitiateEscapeHatch", [domainId])
         );
     }
 

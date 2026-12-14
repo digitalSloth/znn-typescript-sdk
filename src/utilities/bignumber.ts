@@ -6,6 +6,32 @@ export type BigNumberish = bigint | string | number;
 
 const logger = Logger.globalLogger();
 const MAX_SAFE = 0x1fffffffffffff;
+const MAX_AMOUNT_DIGITS = 77; // go-zenon nom.MaxAmountDigits
+
+/**
+ * Checks an amount field of an untrusted reply before it is parsed:
+ * a number, or a string of at most MAX_AMOUNT_DIGITS characters.
+ */
+export function checkNumeric(value: unknown, field: string): asserts value is string | number {
+    if (typeof value === "number") {
+        return;
+    }
+    if (typeof value !== "string") {
+        throw new TypeError(`${field} must be a string or a number`);
+    }
+    if (value.length > MAX_AMOUNT_DIGITS) {
+        throw new RangeError(`${field} is longer than ${MAX_AMOUNT_DIGITS} characters`);
+    }
+}
+
+/**
+ * Parses an amount field of an untrusted reply. Only a number or a
+ * string that checkNumeric accepts reaches BigInt.
+ */
+export function boundedBigInt(value: unknown, field: string): bigint {
+    checkNumeric(value, field);
+    return BigInt(value.toString());
+}
 
 /**
  * Convert any BigNumberish (or bytes/Hexable/legacy JSON) value to a native bigint.

@@ -1,3 +1,4 @@
+import { Buffer } from "buffer";
 import { sha3_256 } from "@noble/hashes/sha3";
 import { arrayify, BytesLike } from "../utilities/bytes.js";
 import { Hash, EMPTY_HASH } from "../model/primitives/hash.js";
@@ -5,14 +6,18 @@ import { Settlement as SettlementContract } from "../embedded/index.js";
 import { MaxChunkData } from "./constants.js";
 
 // Plasma pricing from go-zenon vm/constants/plasma.go and vm/plasma.go.
-const ACCOUNT_BLOCK_BASE_PLASMA = 21000;
-const BYTE_DATA_PLASMA = 68;
-const EMBEDDED_SIMPLE_PLASMA = 52500;
-const PLASMA_PER_FUSION_UNIT = 2100;
-const QSR_PER_FUSION_UNIT = 100_000_000n;
+export const ACCOUNT_BLOCK_BASE_PLASMA = 21000;
+export const BYTE_DATA_PLASMA = 68;
+export const EMBEDDED_SIMPLE_PLASMA = 52500;
+export const PLASMA_PER_FUSION_UNIT = 2100;
+export const QSR_PER_FUSION_UNIT = 100_000_000n;
 
-/** The most plasma proof of work can supply for one send. */
-export const MAX_POW_PLASMA = 94500;
+/**
+ * The most plasma the plan expects proof of work to supply for one
+ * send: a practical cap, not a protocol limit. Dynamic Plasma admits
+ * far more, at a difficulty a user's machine cannot reach in time.
+ */
+export const MAX_POW_PLASMA = 94500; // go-zenon EmbeddedWDoubleResponse
 
 export interface PeripheryPrices {
     znnPerByteOfPayload: bigint;
@@ -22,7 +27,12 @@ export interface PlannedChunk {
     index: number;
     data: Uint8Array;
     chunkHash: Hash;
-    /** Plasma the `ChunkedInputChunk` send needs. */
+    /**
+     * Base plasma the `ChunkedInputChunk` send needs at the floor
+     * price (go-zenon `dp.MinResourcePrice`). Dynamic Plasma scales it
+     * up by the momentum's work or fusion price, so a block above the
+     * floor price needs proportionally more.
+     */
     plasma: number;
 }
 
@@ -35,19 +45,32 @@ export interface ChunkedInputPlan {
     fee: bigint;
     /** `chunkCount + 2`: start, every chunk, finalize. */
     sendCount: number;
+    /** Base plasma of the start send, at the floor price. */
     startPlasma: number;
+    /** Base plasma of the finalize send, at the floor price. */
     finalizePlasma: number;
-    /** Plasma of the largest chunk send. */
+    /** Base plasma of the largest chunk send, at the floor price. */
     maxChunkPlasma: number;
-    /** QSR (base units) to fuse for one largest-chunk send to be covered by fused plasma. */
+    /**
+     * QSR (base units) whose fused plasma covers one largest chunk
+     * send at the floor fusion price.
+     */
     qsrPerChunkInFlight: bigint;
-    /** How many of the largest chunk sends the sender's available plasma covers at once. */
+    /**
+     * How many largest chunk sends `availablePlasma` covers at once
+     * at the floor price.
+     */
     chunksInFlight: number;
-    /** `true` when any send exceeds what proof of work can supply. */
+    /** The proof-of-work cap this plan assumes: `MAX_POW_PLASMA`. */
+    powPlasmaCap: number;
+    /** `true` when any send needs more plasma than `powPlasmaCap`. */
     needsFusedPlasma: boolean;
 }
 
-/** Plasma a send to Settlement needs: the higher of the method price and the data price. */
+/**
+ * Base plasma a send to Settlement needs at the floor price: the
+ * higher of the method price and the data price.
+ */
 export function sendPlasma(dataLength: number): number {
     return Math.max(EMBEDDED_SIMPLE_PLASMA, dataLength * BYTE_DATA_PLASMA + ACCOUNT_BLOCK_BASE_PLASMA);
 }
@@ -109,6 +132,7 @@ export function planChunkedInput(
         maxChunkPlasma,
         qsrPerChunkInFlight: fusionUnits * QSR_PER_FUSION_UNIT,
         chunksInFlight: Math.floor(availablePlasma / maxChunkPlasma),
+        powPlasmaCap: MAX_POW_PLASMA,
         needsFusedPlasma: Math.max(startPlasma, finalizePlasma, maxChunkPlasma) > MAX_POW_PLASMA,
     };
 }

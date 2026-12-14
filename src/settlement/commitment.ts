@@ -1,3 +1,4 @@
+import { Buffer } from "buffer";
 import { arrayify, BytesLike } from "../utilities/bytes.js";
 import { Address } from "../model/primitives/address.js";
 import { Hash } from "../model/primitives/hash.js";

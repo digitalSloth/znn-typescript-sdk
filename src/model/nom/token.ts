@@ -1,5 +1,6 @@
 import { Address, TokenStandard } from "../primitives/index.js";
 import { Model } from "../base.js";
+import { boundedBigInt } from "../../utilities/bignumber.js";
 
 export class Token extends Model {
     constructor(
@@ -23,11 +24,11 @@ export class Token extends Model {
             json.name,
             json.symbol,
             json.domain,
-            BigInt(json.totalSupply.toString()),
+            boundedBigInt(json.totalSupply, "totalSupply"),
             json.decimals,
             Address.parse(json.owner),
             TokenStandard.parse(json.tokenStandard),
-            BigInt(json.maxSupply.toString()),
+            boundedBigInt(json.maxSupply, "maxSupply"),
             json.isBurnable,
             json.isMintable,
             json.isUtility
