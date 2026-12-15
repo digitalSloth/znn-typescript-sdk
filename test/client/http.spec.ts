@@ -46,46 +46,38 @@ async function rejection(promise: Promise<unknown>): Promise<ZnnClientException>
 }
 
 describe("HttpClient", () => {
-    it("should forward requests to the RPC client", async () => {
-        const client = new HttpClient("http://localhost");
-        const calls: Array<{ method: string; params: any[] }> = [];
-
-        (client as any)._client = {
-            request: async ({ method, params }: { method: string; params: any[] }) => {
-                calls.push({ method, params });
-                return "ok";
-            }
-        };
-
-        const result = await client.sendRequest("ledger.getFrontierMomentum", [1, 2]);
-
-        expect(result).to.equal("ok");
-        expect(calls).to.deep.equal([{ method: "ledger.getFrontierMomentum", params: [1, 2] }]);
-    });
-
-    it("should wrap RPC errors in ZnnClientException", async () => {
-        const client = new HttpClient("http://localhost");
-        (client as any)._client = {
-            request: async () => {
-                throw { code: 400, message: "Bad request", data: { reason: "invalid" } };
-            }
-        };
-
-        let error: ZnnClientException | null = null;
-        try {
-            await client.sendRequest("ledger.getFrontierMomentum", []);
-        } catch (err) {
-            error = err as ZnnClientException;
-        }
-
-        expect(error).to.be.instanceOf(ZnnClientException);
-        expect(error!.code).to.equal(400);
-        expect(error!.method).to.equal("ledger.getFrontierMomentum");
-        expect(error!.data).to.deep.equal({ reason: "invalid" });
-        expect(error!.outcomeUnknown).to.equal(false);
-    });
-
     describe("against a local HTTP node", () => {
+        it("POSTs a JSON-RPC 2.0 request with the method and params", async () => {
+            const seen: Array<{ method?: string; contentType?: string; body: any }> = [];
+            const node = await httpNode((req, res, body) => {
+                seen.push({ method: req.method, contentType: req.headers["content-type"], body: JSON.parse(body) });
+                reply(res, body, { result: "ok" });
+            });
+            try {
+                const client = new HttpClient(node.url);
+                expect(await client.sendRequest("ledger.getFrontierMomentum", [1, 2])).to.equal("ok");
+                await client.sendRequest("stats.syncInfo");
+
+                expect(seen.map((s) => s.method)).to.deep.equal(["POST", "POST"]);
+                expect(seen[0].contentType).to.equal("application/json");
+                expect(seen[0].body).to.include({ jsonrpc: "2.0", method: "ledger.getFrontierMomentum" });
+                expect(seen[0].body.params).to.deep.equal([1, 2]);
+                expect(seen[1].body.params).to.deep.equal([]);
+                expect(seen[1].body.id).to.not.equal(seen[0].body.id);
+            } finally {
+                await node.close();
+            }
+        });
+
+        it("resolves with a null result", async () => {
+            const node = await httpNode((_req, res, body) => reply(res, body, { result: null }));
+            try {
+                expect(await new HttpClient(node.url).sendRequest("ledger.getAccountBlockByHash", ["00"])).to.equal(null);
+            } finally {
+                await node.close();
+            }
+        });
+
         it("resolves with the node's reply", async () => {
             const node = await httpNode((_req, res, body) => reply(res, body, { result: { height: 7 } }));
             try {
@@ -115,17 +107,21 @@ describe("HttpClient", () => {
             }
         });
 
-        it("rejects a JSON response that is not JSON-RPC within request_timeout", async () => {
+        it("rejects a JSON response that is not JSON-RPC without waiting for request_timeout", async () => {
             const node = await httpNode((_req, res) => {
                 res.writeHead(200, { "content-type": "application/json" });
                 res.end(JSON.stringify({ status: "ok" }));
             });
             try {
-                const client = new HttpClient(node.url, { request_timeout: 200 });
+                const client = new HttpClient(node.url, { request_timeout: 5000 });
+                const started = Date.now();
                 const err = await rejection(client.sendRequest("ledger.getFrontierMomentum", []));
 
-                expect(err.message).to.equal("Request timed out after 0.2 seconds");
+                expect(err).to.be.instanceOf(ZnnClientException);
+                expect(err.message).to.equal("Bad response format");
+                expect(err.code).to.equal(7979);
                 expect(err.outcomeUnknown).to.equal(true);
+                expect(Date.now() - started).to.be.below(1000);
             } finally {
                 await node.close();
             }
@@ -169,7 +165,25 @@ describe("HttpClient", () => {
             try {
                 const err = await rejection(new HttpClient(node.url).sendRequest("ledger.publishRawTransaction", [{}]));
 
+                expect(err.code).to.equal(7979);
                 expect(err.outcomeUnknown).to.equal(true);
+            } finally {
+                await node.close();
+            }
+        });
+
+        it("rejects with the node's error even on a non-2xx status", async () => {
+            const node = await httpNode((_req, res, body) => {
+                const { id } = JSON.parse(body);
+                res.writeHead(500, { "content-type": "application/json" });
+                res.end(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "internal error" } }));
+            });
+            try {
+                const err = await rejection(new HttpClient(node.url).sendRequest("ledger.getFrontierMomentum", []));
+
+                expect(err.code).to.equal(-32603);
+                expect(err.message).to.equal("internal error");
+                expect(err.outcomeUnknown).to.equal(false);
             } finally {
                 await node.close();
             }
@@ -177,12 +191,15 @@ describe("HttpClient", () => {
 
         it("leaves outcomeUnknown false when the node replies with an error", async () => {
             const node = await httpNode((_req, res, body) =>
-                reply(res, body, { error: { code: -32000, message: "invalid block" } }));
+                reply(res, body, { error: { code: -32000, message: "invalid block", data: { reason: "nonce" } } }));
             try {
                 const err = await rejection(new HttpClient(node.url).sendRequest("ledger.publishRawTransaction", [{}]));
 
+                expect(err).to.be.instanceOf(ZnnClientException);
                 expect(err.code).to.equal(-32000);
                 expect(err.message).to.equal("invalid block");
+                expect(err.method).to.equal("ledger.publishRawTransaction");
+                expect(err.data).to.deep.equal({ reason: "nonce" });
                 expect(err.outcomeUnknown).to.equal(false);
             } finally {
                 await node.close();
