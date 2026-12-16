@@ -1,4 +1,3 @@
-import { HTTPTransport, Client as OpenRpcClient, RequestManager } from "@open-rpc/client-js";
 import { Client as ClientInterface } from "./interfaces.js";
 import { ZnnClientException } from "./errors.js";
 import { DEFAULT_REQUEST_TIMEOUT } from "./timeout.js";
@@ -11,12 +10,9 @@ export interface HttpClientOptions {
     request_timeout?: number;
 }
 
-// open-rpc's own error code for a failed fetch or a response that is not
-// JSON. It marks a failure on this side, never a JSON-RPC error the node sent.
-const OPEN_RPC_UNKNOWN = 7979;
-
-// Rejection reason of the request timer.
-const REQUEST_TIMED_OUT = Symbol("request timed out");
+// Error code for a failure on this side: a failed fetch, or a response
+// that is not JSON-RPC. It is never a JSON-RPC error the node sent.
+const TRANSPORT_ERROR = 7979;
 
 // Node.js's fetch fails with these before a connection exists, so the node
 // cannot have seen the request. A browser's fetch rejects with a bare
@@ -25,17 +21,11 @@ const REQUEST_TIMED_OUT = Symbol("request timed out");
 const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH"]);
 
 export class HttpClient implements ClientInterface {
-    private _client: OpenRpcClient;
     private readonly requestTimeout: number;
+    private nextId = 1;
 
     constructor(private url: string, options?: HttpClientOptions) {
-        const timeout = options?.request_timeout ?? DEFAULT_REQUEST_TIMEOUT;
-        this.requestTimeout = timeout;
-        // The signal also aborts reading the response body, and frees the
-        // socket of a request that timed out.
-        const fetcher: typeof fetch = (input, init) =>
-            fetch(input, timeout > 0 ? { ...init, signal: AbortSignal.timeout(timeout) } : init);
-        this._client = new OpenRpcClient(new RequestManager([new HTTPTransport(url, { fetcher })]));
+        this.requestTimeout = options?.request_timeout ?? DEFAULT_REQUEST_TIMEOUT;
     }
 
     /**
@@ -47,40 +37,50 @@ export class HttpClient implements ClientInterface {
      */
     async sendRequest(method: string, parameters: any[] = []): Promise<any> {
         const timeout = this.requestTimeout;
-        // The timer also covers a response that is JSON but not JSON-RPC,
-        // which open-rpc never settles. open-rpc's own timeout is not used:
-        // it is not cleared when a request fails, so it would later reject
-        // a promise that nothing handles.
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const timedOut = new Promise<never>((_, reject) => {
-            if (timeout > 0) timer = setTimeout(() => reject(REQUEST_TIMED_OUT), timeout);
-        });
+        const fail = (message: string, code: number, data: unknown, outcomeUnknown: boolean) =>
+            new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);
+
+        let body: string;
         try {
-            return await Promise.race([this._client.request({ method, params: parameters }), timedOut]);
+            // The signal covers reading the body too, and frees the socket
+            // of a request that timed out.
+            const response = await fetch(this.url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params: parameters }),
+                signal: timeout > 0 ? AbortSignal.timeout(timeout) : undefined,
+            });
+            body = await response.text();
         } catch (error: any) {
-            if (error === REQUEST_TIMED_OUT || error?.data?.name === "TimeoutError") {
+            if (error?.name === "TimeoutError") {
                 // -1, as for a WebSocket timeout.
-                throw new ZnnClientException(
-                    `Request timed out after ${timeout / 1000} seconds`,
-                    -1,
-                    method,
-                    parameters,
-                    undefined,
-                    true
-                );
+                throw fail(`Request timed out after ${timeout / 1000} seconds`, -1, undefined, true);
             }
-
-            const code = error?.code ?? -1;
-            const message = error?.message || error?.toString() || "Unknown error occurred";
-            const data = error?.data;
-            // A failed fetch or a response that is not JSON: the node may have
-            // processed the request, unless Node.js reports that the
-            // connection was never opened.
-            const outcomeUnknown = code === OPEN_RPC_UNKNOWN && !NOT_SENT_CODES.has(data?.cause?.code);
-
-            throw new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);
-        } finally {
-            clearTimeout(timer);
+            // The node may have processed the request, unless Node.js
+            // reports that the connection was never opened.
+            throw fail(
+                error?.message || "Request failed",
+                TRANSPORT_ERROR,
+                error,
+                !NOT_SENT_CODES.has(error?.cause?.code)
+            );
         }
+
+        // A reply that is not JSON-RPC, such as a proxy's error page, says
+        // nothing about whether the node processed the request.
+        let reply: any;
+        try {
+            reply = JSON.parse(body);
+        } catch {
+            throw fail("Bad response format", TRANSPORT_ERROR, body, true);
+        }
+        if (reply?.error) {
+            const { message, code, data } = reply.error;
+            throw fail(message || "Unknown error occurred", code ?? -1, data, false);
+        }
+        if (reply === null || typeof reply !== "object" || !("result" in reply)) {
+            throw fail("Bad response format", TRANSPORT_ERROR, body, true);
+        }
+        return reply.result;
     }
 }
