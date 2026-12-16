@@ -1,8 +1,16 @@
 import { Command } from "commander";
 import { Transactions } from "./transactions/transactions";
+import { Manager } from "./wallet/manager";
 import { Logger } from "../src/utilities/logger";
 
 const logger = Logger.globalLogger();
+
+// Every tx command takes --wallet-path, as the wallet commands do.
+function applyWalletPath(options: { walletPath?: string }): void {
+    if (options.walletPath) {
+        Manager.setWalletPath(options.walletPath);
+    }
+}
 
 export function createTransactionCommands(): Command {
     const transaction = new Command("tx");
@@ -20,6 +28,7 @@ export function createTransactionCommands(): Command {
         .option("--wallet-path <path>", "Custom wallet directory path")
         .action(async (to, amount, tokenStandard, options) => {
             try {
+                applyWalletPath(options);
                 const decimals = parseInt(options.decimals);
                 const accountIndex = parseInt(options.index);
 
@@ -50,6 +59,7 @@ export function createTransactionCommands(): Command {
         .option("--wallet-path <path>", "Custom wallet directory path")
         .action(async (transactionHash, options) => {
             try {
+                applyWalletPath(options);
                 const accountIndex = parseInt(options.index);
 
                 await Transactions.receive(
@@ -76,6 +86,7 @@ export function createTransactionCommands(): Command {
         .option("--wallet-path <path>", "Custom wallet directory path")
         .action(async (options) => {
             try {
+                applyWalletPath(options);
                 const accountIndex = parseInt(options.index);
 
                 await Transactions.receiveAll(
@@ -101,6 +112,7 @@ export function createTransactionCommands(): Command {
         .option("--wallet-path <path>", "Custom wallet directory path")
         .action(async (options) => {
             try {
+                applyWalletPath(options);
                 const accountIndex = parseInt(options.index);
 
                 await Transactions.autoReceive(
