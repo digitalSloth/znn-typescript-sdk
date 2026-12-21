@@ -11,7 +11,8 @@ import {
     LIQUIDITY_ADDRESS,
     SPORK_ADDRESS,
     ACCELERATOR_ADDRESS,
-    BRIDGE_ADDRESS
+    BRIDGE_ADDRESS,
+    PTLC_ADDRESS
 } from "../../../src/model/primitives/address.js";
 
 describe("Address", () => {
@@ -183,6 +184,10 @@ describe("Address", () => {
 
         it("BRIDGE_ADDRESS has correct value", () => {
             expect(BRIDGE_ADDRESS.toString()).to.equal("z1qxemdeddedxdrydgexxxxxxxxxxxxxxxmqgr0d");
+        });
+
+        it("PTLC_ADDRESS has correct value", () => {
+            expect(PTLC_ADDRESS.toString()).to.equal("z1qxemdeddedxptlcxxxxxxxxxxxxxxxxx6lqady");
         });
     });
 });
