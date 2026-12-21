@@ -6,11 +6,13 @@ import { Settlement as SettlementContract } from "../embedded/index.js";
 import { MaxChunkData } from "./constants.js";
 
 // Plasma pricing from go-zenon vm/constants/plasma.go and vm/plasma.go.
-export const ACCOUNT_BLOCK_BASE_PLASMA = 21000;
 export const BYTE_DATA_PLASMA = 68;
 export const EMBEDDED_SIMPLE_PLASMA = 52500;
 export const PLASMA_PER_FUSION_UNIT = 2100;
 export const QSR_PER_FUSION_UNIT = 100_000_000n;
+
+/** The ABI method selector, which the method price covers. */
+const SELECTOR_BYTES = 4;
 
 /**
  * The most plasma the plan expects proof of work to supply for one
@@ -68,11 +70,12 @@ export interface ChunkedInputPlan {
 }
 
 /**
- * Base plasma a send to Settlement needs at the floor price: the
- * higher of the method price and the data price.
+ * Base plasma a send to Settlement needs at the floor price under
+ * Dynamic Plasma: the method price plus the data price of every byte
+ * after the selector (go-zenon `EmbeddedSendBasePlasma`).
  */
 export function sendPlasma(dataLength: number): number {
-    return Math.max(EMBEDDED_SIMPLE_PLASMA, dataLength * BYTE_DATA_PLASMA + ACCOUNT_BLOCK_BASE_PLASMA);
+    return EMBEDDED_SIMPLE_PLASMA + Math.max(0, dataLength - SELECTOR_BYTES) * BYTE_DATA_PLASMA;
 }
 
 const dataLength = (hex: string) => arrayify(hex).length;
