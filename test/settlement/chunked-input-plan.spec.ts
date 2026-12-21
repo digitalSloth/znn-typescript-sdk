@@ -4,7 +4,6 @@ import { sha3_256 } from "@noble/hashes/sha3";
 import { MIN_PLASMA_AMOUNT } from "../../src/api/embedded/constants.js";
 import { MaxChunkData, MAX_POW_PLASMA, planChunkedInput, sendPlasma } from "../../src/settlement/index.js";
 import {
-    ACCOUNT_BLOCK_BASE_PLASMA,
     BYTE_DATA_PLASMA,
     EMBEDDED_SIMPLE_PLASMA,
     PLASMA_PER_FUSION_UNIT,
@@ -42,11 +41,11 @@ describe("planChunkedInput", () => {
         expect(plan.payloadHash.toString()).to.equal(hex(payload));
     });
 
-    it("prices a full chunk at 1078808 plasma and requires fused plasma", () => {
+    it("prices a full chunk at 1110036 plasma and requires fused plasma", () => {
         const plan = planChunkedInput(new Uint8Array(MaxChunkData), prices, 0);
-        expect(plan.maxChunkPlasma).to.equal(1078808);
+        expect(plan.maxChunkPlasma).to.equal(1110036);
         expect(plan.needsFusedPlasma).to.equal(true);
-        expect(Number(plan.qsrPerChunkInFlight / 100_000_000n)).to.be.within(500, 520);
+        expect(plan.qsrPerChunkInFlight).to.equal(529n * 100_000_000n);
     });
 
     it("states the practical proof-of-work cap it assumes", () => {
@@ -61,6 +60,12 @@ describe("planChunkedInput", () => {
         expect(plan.needsFusedPlasma).to.equal(false);
     });
 
+    it("needs fused plasma for a 500-byte chunk", () => {
+        const plan = planChunkedInput(new Uint8Array(500), prices, 0);
+        expect(plan.maxChunkPlasma).to.equal(100372);
+        expect(plan.needsFusedPlasma).to.equal(true);
+    });
+
     it("reports how many chunks the available plasma covers", () => {
         const payload = new Uint8Array(MaxChunkData * 2);
         const chunkPlasma = planChunkedInput(payload, prices, 0).maxChunkPlasma;
@@ -68,9 +73,19 @@ describe("planChunkedInput", () => {
         expect(planChunkedInput(payload, prices, chunkPlasma - 1).chunksInFlight).to.equal(0);
     });
 
-    it("takes the higher of the method price and the data price", () => {
-        expect(sendPlasma(10)).to.equal(52500);
-        expect(sendPlasma(1000)).to.equal(1000 * 68 + 21000);
+    it("adds the price of every byte after the selector to the method price", () => {
+        expect(sendPlasma(0)).to.equal(52500);
+        expect(sendPlasma(4)).to.equal(52500);
+        expect(sendPlasma(5)).to.equal(52500 + 68);
+    });
+
+    // Data length and BasePlasma of ChunkedInputStart and ChunkedInputChunk
+    // sends accepted by a go-zenon mock chain at 1622f43.
+    it("matches the base plasma go-zenon computes", () => {
+        const sends = [[196, 65556], [228, 67732], [420, 80788], [708, 100372], [15556, 1110036]];
+        for (const [length, plasma] of sends) {
+            expect(sendPlasma(length)).to.equal(plasma);
+        }
     });
 
     it("rejects an empty payload", () => {
@@ -90,7 +105,7 @@ describe("plasma constants match go-zenon", () => {
     };
 
     const checked: [string, number | bigint][] = [
-        ["AccountBlockBasePlasma", ACCOUNT_BLOCK_BASE_PLASMA],
+        ["AccountBlockBasePlasma", MIN_PLASMA_AMOUNT],
         ["ABByteDataPlasma", BYTE_DATA_PLASMA],
         ["EmbeddedSimplePlasma", EMBEDDED_SIMPLE_PLASMA],
         ["PlasmaPerFusionUnit", PLASMA_PER_FUSION_UNIT],
@@ -103,7 +118,6 @@ describe("plasma constants match go-zenon", () => {
             const expected = name === "CostPerFusionUnit" ? BigInt(plasma[name]) : plasma[name];
             expect(value, name).to.equal(expected);
         }
-        expect(MIN_PLASMA_AMOUNT, "AccountBlockBasePlasma").to.equal(plasma.AccountBlockBasePlasma);
     });
 
     it("has a check or a reason for every constant go-zenon's dumper writes", () => {
