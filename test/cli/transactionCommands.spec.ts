@@ -47,7 +47,13 @@ describe("CLI tx commands", () => {
         const exported: { createTransactionCommands?: () => Command } = {};
         runInNewContext(compiled, {
             exports: exported,
-            process,
+            // A command that fails calls process.exit(1). The real one would
+            // stop mocha before the failed test is reported.
+            process: {
+                exit: (code: number) => {
+                    throw new Error(`process.exit(${code})`);
+                }
+            },
             require: (specifier: string) => {
                 if (!Object.prototype.hasOwnProperty.call(imports, specifier)) {
                     throw new Error(`Unexpected CLI import: ${specifier}`);
@@ -58,7 +64,13 @@ describe("CLI tx commands", () => {
         createTransactionCommands = exported.createTransactionCommands!;
     });
 
-    const run = (args: string[]) => createTransactionCommands().parseAsync(args, { from: "user" });
+    const run = (args: string[]) => {
+        const tx = createTransactionCommands();
+        // Commander calls process.exit too, for example on an unknown option,
+        // unless exitOverride makes it throw.
+        for (const command of [tx, ...tx.commands]) command.exitOverride();
+        return tx.parseAsync(args, { from: "user" });
+    };
 
     const WALLET = ["-w", "z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f", "-p", "stub"];
     const commands: Array<[string, string[]]> = [
