@@ -42,8 +42,12 @@ export class TokenStandard {
         return new TokenStandard(Buffer.from(coreBuf));
     }
 
+    /**
+     * True when `value` is an instance of this class. The class name is not
+     * compared, because bundlers rename classes.
+     */
     public static isTokenStandard(value: any): boolean {
-        return (value.constructor.name === "TokenStandard")
+        return value instanceof TokenStandard;
     }
 
     public getBytes(): Buffer {

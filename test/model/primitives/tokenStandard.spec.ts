@@ -85,7 +85,24 @@ describe("TokenStandard", () => {
         it("should return false for non-TokenStandard values", () => {
             expect(TokenStandard.isTokenStandard("zts1znnxxxxxxxxxxxxx9z4ulx")).to.be.false;
             expect(TokenStandard.isTokenStandard({})).to.be.false;
-            // Skip null and undefined as they cause TypeError in the implementation
+            expect(TokenStandard.isTokenStandard(null)).to.be.false;
+            expect(TokenStandard.isTokenStandard(undefined)).to.be.false;
+            expect(TokenStandard.isTokenStandard(Object.create(null))).to.be.false;
+        });
+
+        it("should return false for an unrelated class with the same name", () => {
+            expect(TokenStandard.isTokenStandard(new (class TokenStandard {})())).to.be.false;
+        });
+
+        it("should return true after a bundler renamed the class", () => {
+            const tokenStandard = TokenStandard.parse("zts1znnxxxxxxxxxxxxx9z4ulx");
+            const name = Object.getOwnPropertyDescriptor(TokenStandard, "name")!;
+            Object.defineProperty(TokenStandard, "name", { ...name, value: "t" });
+            try {
+                expect(TokenStandard.isTokenStandard(tokenStandard)).to.be.true;
+            } finally {
+                Object.defineProperty(TokenStandard, "name", name);
+            }
         });
     });
 
