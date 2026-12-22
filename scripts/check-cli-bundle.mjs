@@ -1,10 +1,10 @@
 // Fails when the CLI bundle contains a path of the machine that built it.
 //
-// webpack used to replace import.meta.url in src/pow/pow.ts with the file
-// URL of the source on the build machine. The published CLI then looked for
-// lib/pow.js under that machine's checkout and could not generate PoW
-// anywhere else. webpack.cli.config.cjs now derives import.meta.url from
-// Node's __filename at run time; this check keeps it that way.
+// By default webpack replaces import.meta.url with the file URL of the source
+// file on the build machine. src/pow/pow.ts finds lib/pow.js relative to
+// import.meta.url, so a CLI built that way can only generate PoW on the
+// machine that built it. webpack.cli.config.cjs derives import.meta.url from
+// Node's __filename at run time instead, and this check keeps it that way.
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 

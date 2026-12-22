@@ -35,10 +35,10 @@ module.exports = {
         }
     },
     // By default webpack replaces import.meta.url with the file URL of the
-    // source on the machine that built the bundle, so the published CLI
-    // looked for lib/pow.js under that machine's checkout. Keep Node's own
-    // __filename (the path of cli.cjs when it runs) and derive
-    // import.meta.url from it instead.
+    // source file on the machine that builds the bundle, a path that does not
+    // exist where the CLI is installed. Node's own __filename is the path of
+    // the running cli.cjs, so keep it and derive import.meta.url from it:
+    // src/pow/pow.ts then finds lib/pow.js in the installed package.
     node: {
         __filename: false,
         __dirname: false
