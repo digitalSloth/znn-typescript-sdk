@@ -115,7 +115,24 @@ describe("Hash", () => {
         it("should return false for non-Hash values", () => {
             expect(Hash.isHash("644bcc7e564373040999aac89e7622f3ca71fba1d972fd94a31c3bfbf24e3938")).to.be.false;
             expect(Hash.isHash({})).to.be.false;
-            // Skip null and undefined as they cause TypeError in the implementation
+            expect(Hash.isHash(null)).to.be.false;
+            expect(Hash.isHash(undefined)).to.be.false;
+            expect(Hash.isHash(Object.create(null))).to.be.false;
+        });
+
+        it("should return false for an unrelated class with the same name", () => {
+            expect(Hash.isHash(new (class Hash {})())).to.be.false;
+        });
+
+        it("should return true after a bundler renamed the class", () => {
+            const hash = Hash.parse("644bcc7e564373040999aac89e7622f3ca71fba1d972fd94a31c3bfbf24e3938");
+            const name = Object.getOwnPropertyDescriptor(Hash, "name")!;
+            Object.defineProperty(Hash, "name", { ...name, value: "t" });
+            try {
+                expect(Hash.isHash(hash)).to.be.true;
+            } finally {
+                Object.defineProperty(Hash, "name", name);
+            }
         });
     });
 
