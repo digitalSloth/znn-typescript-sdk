@@ -408,5 +408,21 @@ describe("WsClient", () => {
             client.stop();
             await node.close();
         });
+
+        for (const request_timeout of [Infinity, 2 ** 31, 1500.5]) {
+            it(`does not time out at once when request_timeout is ${request_timeout}`, async () => {
+                const node = await rpcNode((request, socket) => {
+                    setTimeout(() => reply(socket, request, "late"), 50);
+                });
+                const client = new WsClient(node.url);
+                try {
+                    await client.initialize(node.url, 1000, { ...FAST_RETRY, request_timeout });
+                    expect(await client.sendRequest("ledger.getFrontierMomentum", [])).to.equal("late");
+                } finally {
+                    client.stop();
+                    await node.close();
+                }
+            });
+        }
     });
 });
