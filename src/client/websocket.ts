@@ -2,7 +2,7 @@ import { ErrorCode, Logger } from "../utilities/logger.js";
 import { getChainIdentifier } from "../config.js";
 import { Client as ClientInterface } from "./interfaces.js";
 import { ZnnClientException } from "./errors.js";
-import { DEFAULT_REQUEST_TIMEOUT } from "./timeout.js";
+import { DEFAULT_REQUEST_TIMEOUT, requestTimeoutDelay } from "./timeout.js";
 import { Client as WebSocketClient } from "rpc-websockets";
 
 const logger = Logger.globalLogger();
@@ -22,7 +22,7 @@ export interface WsClientOptions {
     max_reconnects?: number;
     /**
      * Milliseconds a request waits for the node's reply before it rejects.
-     * 0 waits without a limit. Defaults to {@link DEFAULT_REQUEST_TIMEOUT}.
+     * 0 or Infinity waits without a limit. Defaults to {@link DEFAULT_REQUEST_TIMEOUT}.
      * `Zenon.initialize` applies it to HTTP connections too.
      */
     request_timeout?: number;
@@ -107,7 +107,7 @@ export class WsClient implements ClientInterface {
 
         // request_timeout is the SDK's own option, so it is not passed to the socket.
         const { request_timeout: requestTimeout, ...socketOptions } = options ?? {};
-        this.requestTimeout = requestTimeout ?? DEFAULT_REQUEST_TIMEOUT;
+        this.requestTimeout = requestTimeoutDelay(requestTimeout ?? DEFAULT_REQUEST_TIMEOUT);
 
         // Merge default options with user-provided options
         const wsOptions = {

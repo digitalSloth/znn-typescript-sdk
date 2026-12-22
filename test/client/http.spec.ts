@@ -211,6 +211,20 @@ describe("HttpClient", () => {
             }
         });
 
+        for (const request_timeout of [Infinity, 2 ** 31, 1500.5]) {
+            it(`does not time out at once when request_timeout is ${request_timeout}`, async () => {
+                const node = await httpNode((_req, res, body) => {
+                    setTimeout(() => reply(res, body, { result: "late" }), 50);
+                });
+                try {
+                    const client = new HttpClient(node.url, { request_timeout });
+                    expect(await client.sendRequest("ledger.getFrontierMomentum", [])).to.equal("late");
+                } finally {
+                    await node.close();
+                }
+            });
+        }
+
         it("takes request_timeout from Zenon.initialize for an HTTP URL", async () => {
             const node = await httpNode(() => undefined);
             const zenon = Zenon.getInstance();
