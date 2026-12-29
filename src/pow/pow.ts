@@ -45,10 +45,14 @@ export async function init(): Promise<void> {
                 // @ts-ignore
                 const { dirname, join } = await import(/* webpackIgnore: true */ /* @vite-ignore */ "node:path");
 
-                const __filename = fileURLToPath(import.meta.url);
-                const __dirname = dirname(__filename);
+                // dist/pow/pow.js and the CLI bundle dist/cli/cli.cjs both sit
+                // two levels below lib/. The CLI build defines import.meta.url
+                // from Node's __filename (webpack.cli.config.cjs), so these
+                // names must not shadow __filename.
+                const moduleFile = fileURLToPath(import.meta.url);
+                const moduleDir = dirname(moduleFile);
 
-                const powJsPath = join(__dirname, "../../lib/pow.js");
+                const powJsPath = join(moduleDir, "../../lib/pow.js");
                 const powJsUrl = pathToFileURL(powJsPath);
                 // tsx rewrites .js imports from .ts files to .ts, which
                 // would point at a lib/pow.ts that does not exist. A URL
