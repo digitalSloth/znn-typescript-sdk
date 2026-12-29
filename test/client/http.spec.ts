@@ -172,6 +172,36 @@ describe("HttpClient", () => {
             }
         });
 
+        for (const error of ["Gateway Timeout", { code: 504, message: "upstream timeout" }]) {
+            it(`sets outcomeUnknown for a gateway's JSON error body: ${JSON.stringify(error)}`, async () => {
+                const node = await httpNode((_req, res) => {
+                    res.writeHead(504, { "content-type": "application/json" });
+                    res.end(JSON.stringify({ error }));
+                });
+                try {
+                    const err = await rejection(new HttpClient(node.url).sendRequest("ledger.publishRawTransaction", [{}]));
+
+                    expect(err.message).to.equal("Bad response format");
+                    expect(err.code).to.equal(7979);
+                    expect(err.outcomeUnknown).to.equal(true);
+                } finally {
+                    await node.close();
+                }
+            });
+        }
+
+        it("sets outcomeUnknown for a reply that carries another request's id", async () => {
+            const node = await httpNode((_req, res, body) => reply(res, body, { id: 999, result: null }));
+            try {
+                const err = await rejection(new HttpClient(node.url).sendRequest("ledger.publishRawTransaction", [{}]));
+
+                expect(err.code).to.equal(7979);
+                expect(err.outcomeUnknown).to.equal(true);
+            } finally {
+                await node.close();
+            }
+        });
+
         it("rejects with the node's error even on a non-2xx status", async () => {
             const node = await httpNode((_req, res, body) => {
                 const { id } = JSON.parse(body);

@@ -37,6 +37,7 @@ export class HttpClient implements ClientInterface {
      */
     async sendRequest(method: string, parameters: any[] = []): Promise<any> {
         const timeout = this.requestTimeout;
+        const id = this.nextId++;
         const fail = (message: string, code: number, data: unknown, outcomeUnknown: boolean) =>
             new ZnnClientException(message, code, method, parameters, data, outcomeUnknown);
 
@@ -47,7 +48,7 @@ export class HttpClient implements ClientInterface {
             const response = await fetch(this.url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params: parameters }),
+                body: JSON.stringify({ jsonrpc: "2.0", id, method, params: parameters }),
                 signal: timeout > 0 ? AbortSignal.timeout(timeout) : undefined,
             });
             body = await response.text();
@@ -74,11 +75,15 @@ export class HttpClient implements ClientInterface {
         } catch {
             throw fail("Bad response format", TRANSPORT_ERROR, body, true);
         }
-        if (reply?.error) {
+        // Only a JSON-RPC error with this request's id is the node's own
+        // answer. A gateway's {"error": ...} body is not: the node may have
+        // processed the request before the gateway gave up.
+        const isReply = reply?.id === id;
+        if (isReply && typeof reply.error?.code === "number") {
             const { message, code, data } = reply.error;
-            throw fail(message || "Unknown error occurred", code ?? -1, data, false);
+            throw fail(message || "Unknown error occurred", code, data, false);
         }
-        if (reply === null || typeof reply !== "object" || !("result" in reply)) {
+        if (!isReply || reply.error || !("result" in reply)) {
             throw fail("Bad response format", TRANSPORT_ERROR, body, true);
         }
         return reply.result;
