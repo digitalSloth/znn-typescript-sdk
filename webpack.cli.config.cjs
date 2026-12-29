@@ -52,5 +52,5 @@ module.exports = {
             "import.meta.url": "require(\"url\").pathToFileURL(__filename).href"
         })
     ],
-    externals: [nodeExternals({ allowlist: ["@open-rpc/client-js", "isomorphic-ws", "ws"] })]
+    externals: [nodeExternals({ allowlist: ["ws"] })]
 };
