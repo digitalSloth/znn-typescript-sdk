@@ -119,7 +119,24 @@ describe("Address", () => {
         it("should return false for non-Address values", () => {
             expect(Address.isAddress("z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f")).to.be.false;
             expect(Address.isAddress({})).to.be.false;
-            // Skip null and undefined as they cause TypeError in the implementation
+            expect(Address.isAddress(null)).to.be.false;
+            expect(Address.isAddress(undefined)).to.be.false;
+            expect(Address.isAddress(Object.create(null))).to.be.false;
+        });
+
+        it("should return false for an unrelated class with the same name", () => {
+            expect(Address.isAddress(new (class Address {})())).to.be.false;
+        });
+
+        it("should return true after a bundler renamed the class", () => {
+            const address = Address.parse("z1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsggv2f");
+            const name = Object.getOwnPropertyDescriptor(Address, "name")!;
+            Object.defineProperty(Address, "name", { ...name, value: "t" });
+            try {
+                expect(Address.isAddress(address)).to.be.true;
+            } finally {
+                Object.defineProperty(Address, "name", name);
+            }
         });
     });
 

@@ -34,8 +34,12 @@ export class Hash {
         return Crypto.sha3_256(toUtf8Bytes(text)).toString();
     }
 
+    /**
+     * True when `value` is an instance of this class. The class name is not
+     * compared, because bundlers rename classes.
+     */
     public static isHash(value: any): boolean {
-        return (value.constructor.name === "Hash")
+        return value instanceof Hash;
     }
 
     public getBytes(): Buffer {

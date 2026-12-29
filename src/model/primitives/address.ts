@@ -54,8 +54,12 @@ export class Address {
         return new Address(this.prefix, Buffer.from(coreBuf));
     }
 
+    /**
+     * True when `value` is an instance of this class. The class name is not
+     * compared, because bundlers rename classes.
+     */
     public static isAddress(value: any): boolean {
-        return (value.constructor.name === "Address")
+        return value instanceof Address;
     }
 
     public getBytes(): Buffer {
