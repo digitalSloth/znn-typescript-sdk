@@ -45,7 +45,7 @@
   },
   "scripts": {
     "build:esm": "tsc",
-    "build:cli": "webpack --config webpack.cli.config.cjs",
+    "build:cli": "webpack --config webpack.cli.config.cjs && node scripts/check-cli-bundle.mjs",
     "build:wasm": "./scripts/build-wasm.sh",
     "build": "npm run clean && npm run lint && npm run build:esm && npm run build:cli",
     "clean": "node -e \"const { rmSync } = require('fs'); ['.nyc_output', 'coverage', 'dist'].forEach(p => rmSync(p, { recursive: true, force: true }))\"",
