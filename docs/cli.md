@@ -266,7 +266,9 @@ znn-cli tx receiveAll \
 
 ### Auto-receive Transactions
 
-Automatically receive all incoming transactions as they are broadcast.
+Receive everything that is waiting for an address, then keep receiving incoming transactions as they arrive. Press Ctrl+C to stop.
+
+The CLI also checks for transactions once a minute, so it receives what arrived while the connection was down. A transaction that cannot be received is reported and tried again later.
 
 ```bash
 znn-cli tx autoReceive -w <keyFileName> -p <password>
