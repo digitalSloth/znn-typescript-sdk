@@ -62,3 +62,8 @@ export const PROPOSAL_VOTING_STATUS: number = 0;
 export const PROPOSAL_ACTIVE_STATUS: number = 1;
 export const PROPOSAL_PAID_STATUS: number = 2;
 export const PROPOSAL_CLOSED_STATUS: number = 3;
+
+// PTLC
+export const PTLC_POINT_TYPE_ED25519: number = 0;
+export const PTLC_POINT_TYPE_BIP340: number = 1;
+export const PTLC_POINT_TYPE_SECP256K1_POINT: number = 2;

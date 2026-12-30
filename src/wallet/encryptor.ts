@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
-import { gcm } from "@noble/ciphers/aes";
+import { gcm } from "@noble/ciphers/aes.js";
 import { Crypto } from "../crypto/crypto.js";
 
 export class Encryptor {

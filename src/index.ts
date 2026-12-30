@@ -48,6 +48,7 @@ export {
     Liquidity as LiquidityContract,
     Pillar as PillarContract,
     Plasma as PlasmaContract,
+    Ptlc as PtlcContract,
     Sentinel as SentinelContract,
     Spork as SporkContract,
     Stake as StakeContract,
@@ -87,6 +88,7 @@ export {
     ACCELERATOR_ADDRESS,
     BRIDGE_ADDRESS,
     HTLC_ADDRESS,
+    PTLC_ADDRESS,
 
     Hash,
     EMPTY_HASH,
@@ -111,6 +113,13 @@ export {
     PROPOSAL_MAXIMUM_FUNDS_IN_QSR,
     PROPOSAL_CREATION_COST_IN_ZNN,
     PROPOSAL_CREATION_COST_IN_ZNN_BASE_UNITS
+} from "./api/embedded/constants.js";
+
+// PTLC constants
+export {
+    PTLC_POINT_TYPE_ED25519,
+    PTLC_POINT_TYPE_BIP340,
+    PTLC_POINT_TYPE_SECP256K1_POINT
 } from "./api/embedded/constants.js";
 
 // Stats

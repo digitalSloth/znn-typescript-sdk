@@ -10,7 +10,7 @@ This file provides guidance for AI agents and automated tools working on this co
 
 - **Package name:** `znn-typescript-sdk`
 - **License:** MIT
-- **Node.js requirement:** 20+
+- **Node.js requirement:** 20.19+
 - **Module system:** ESM-first (`"type": "module"`)
 
 ---
@@ -106,7 +106,7 @@ await zenon.initialize('wss://node.zenonhub.io:35998');
 
 Transaction block templates are built via `zenon.embedded.<contract>.<method>(...)`. These return an `AccountBlockTemplate`, not a sent transaction. To actually send, pass the template to `zenon.send(block, keyPair)`.
 
-Available embedded contracts: `accelerator`, `bridge`, `htlc`, `liquidity`, `pillar`, `plasma`, `sentinel`, `spork`, `stake`, `swap`, `token`.
+Available embedded contracts: `accelerator`, `bridge`, `htlc`, `liquidity`, `pillar`, `plasma`, `ptlc`, `sentinel`, `spork`, `stake`, `swap`, `token`.
 
 ### Static Configuration (call before `initialize`)
 
