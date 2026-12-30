@@ -7,6 +7,13 @@ export class ZnnBlockUtilitiesException extends ZnnSDKException {
     }
 }
 
+/**
+ * Raised when the node's Plasma quote and the frontier momentum's fusion
+ * price cannot fund a block without PoW. Internal: it lets prepareUnsigned
+ * tell Plasma failures apart from PoW nonce failures.
+ */
+export class ZnnPlasmaException extends ZnnBlockUtilitiesException {}
+
 export type ZnnAccountBlockExceptionStage =
     | "input" | "autofill" | "plasma" | "pow" | "hash" | "attach";
 
