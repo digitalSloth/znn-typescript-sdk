@@ -371,7 +371,14 @@ Real-time subscriptions via WebSocket. Available on `zenon.subscribe`.
 
 **Note:** Requires WebSocket connection (`wss://` or `ws://`).
 
-#### `toMomentums(): Promise<SubscriptionStream>`
+`onNotification` calls your function with an array of plain JSON objects. Hashes and addresses in them are strings.
+
+- `toMomentums` sends one object, `{ hash, height }`.
+- The account block subscriptions send one object for each matching block of a momentum, `{ blockType, hash, height, address, toAddress, fromHash }`. A momentum can hold several matching blocks, so go through the whole array. Count each `hash` only once: a block sent by an embedded contract, such as a reward, is usually listed twice in the same array.
+
+A subscription ends when the connection drops, which `zenon.client.onClose` reports. The SDK reconnects, but you have to subscribe again to get more notifications.
+
+#### `toMomentums(): Promise<WSUpdateStream>`
 
 Subscribe to new momentums.
 
@@ -384,20 +391,20 @@ stream.onNotification((data) => {
 });
 ```
 
-#### `toAllAccountBlocks(): Promise<SubscriptionStream>`
+#### `toAllAccountBlocks(): Promise<WSUpdateStream>`
 
 Subscribe to all account blocks on the network.
 
 ```javascript
 const stream = await zenon.subscribe.toAllAccountBlocks();
 
-stream.onNotification((data) => {
-  const block = data[0];
-  console.log('New block:', block);
+stream.onNotification((blocks) => {
+  const hashes = new Set(blocks.map((block) => block.hash));
+  console.log('New blocks:', [...hashes]);
 });
 ```
 
-#### `toAccountBlocksByAddress(address: Address): Promise<SubscriptionStream>`
+#### `toAccountBlocksByAddress(address: Address): Promise<WSUpdateStream>`
 
 Subscribe to account blocks for a specific address.
 
@@ -405,28 +412,41 @@ Subscribe to account blocks for a specific address.
 const address = Address.parse('z1qr...');
 const stream = await zenon.subscribe.toAccountBlocksByAddress(address);
 
-stream.onNotification((data) => {
-  const block = data[0];
-  console.log('Block for address:', block);
+stream.onNotification((blocks) => {
+  for (const block of blocks) {
+    console.log('Block for address:', block.hash);
+  }
 });
 ```
 
-#### `toUnreceivedAccountBlocksByAddress(address: Address): Promise<SubscriptionStream>`
+#### `toUnreceivedAccountBlocksByAddress(address: Address): Promise<WSUpdateStream>`
 
 Subscribe to unreceived blocks for a specific address.
 
 ```javascript
 const stream = await zenon.subscribe.toUnreceivedAccountBlocksByAddress(address);
 
-stream.onNotification((data) => {
-  const block = data[0];
-  console.log('Incoming transaction:', block);
+// Receives everything that is waiting, one block after another
+async function receiveWaiting() {
+  const unreceived = await zenon.ledger.getUnreceivedBlocksByAddress(address);
 
-  // Auto-receive
-  const receiveBlock = AccountBlockTemplate.receive(block.hash);
-  zenon.send(receiveBlock, keyPair);
+  for (const block of unreceived.list) {
+    await zenon.send(AccountBlockTemplate.receive(block.hash), keyPair);
+    console.log('Received:', block.hash.toString());
+  }
+}
+
+// Auto-receive. A notification waits until the one before it is done.
+let queue = Promise.resolve();
+
+stream.onNotification(() => {
+  queue = queue.then(receiveWaiting).catch((error) => {
+    console.error('Could not receive:', error.message);
+  });
 });
 ```
+
+The example uses a notification only as a signal and asks the node what is waiting. This way it receives every block once, and also blocks that arrived before the subscription.
 
 ---
 
@@ -440,8 +460,8 @@ Get network information.
 
 ```javascript
 const info = await zenon.stats.networkInfo();
-console.log('Network ID:', info.networkId);
-console.log('Chain ID:', info.chainId);
+console.log('Peers:', info.numPeers);
+console.log('Node public key:', info.self.publicKey);
 ```
 
 ### `osInfo(): Promise<OsInfo>`

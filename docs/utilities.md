@@ -66,7 +66,7 @@ console.log(zts.getBytes());
 
 Create transaction block templates.
 
-#### `send(to: Address, tokenStandard: Hash, amount: bigint): AccountBlockTemplate`
+#### `send(to: Address, tokenStandard: TokenStandard, amount: bigint): AccountBlockTemplate`
 
 Create a send block.
 

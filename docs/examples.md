@@ -78,17 +78,19 @@ Configure network, chain, and browser PoW settings before initializing the SDK.
 ```javascript
 import { Zenon } from 'znn-typescript-sdk';
 
-// Configure for testnet
+// Use the IDs of your network, here a testnet. The chain ID is part of every
+// signed transaction. The SDK only stores the network ID.
 Zenon.setNetworkID(3);
 Zenon.setChainID(3);
 
 // Now initialize
 const zenon = Zenon.getInstance();
-await zenon.initialize('wss://testnet.zenonhub.io:35998');
+await zenon.initialize('ws://your-testnet-node:35998');
 
-// Verify settings
-console.log('Network ID:', Zenon.getNetworkID());
+// Verify settings: the chain ID has to match the node's
+const momentum = await zenon.ledger.getFrontierMomentum();
 console.log('Chain ID:', Zenon.getChainIdentifier());
+console.log('Chain ID of the node:', momentum.chainIdentifier);
 ```
 
 ### Configure PoW Base Path (Browser Only)
@@ -245,6 +247,7 @@ zenon.clearConnection();
 
 Notes:
 - If the account does not have enough fused plasma, the SDK generates PoW automatically.
+- Send several transactions from one account one after another, and wait for each `send`. Every block builds on the account's previous one, so if you start them at the same time, the node accepts only one.
 
 ## Receive Transactions
 
@@ -349,8 +352,11 @@ await zenon.initialize('wss://node.zenonhub.io:35998');
 const address = Address.parse('z1qr...');
 const stream = await zenon.subscribe.toAccountBlocksByAddress(address);
 
-stream.onNotification((data) => {
-  console.log('New account block:', data[0]?.hash);
+// One notification can hold several blocks
+stream.onNotification((blocks) => {
+  for (const block of blocks) {
+    console.log('New account block:', block.hash);
+  }
 });
 ```
 

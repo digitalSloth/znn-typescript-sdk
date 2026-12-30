@@ -106,11 +106,9 @@ npm run build
 To verify the WASM module works correctly:
 
 ```typescript
-import { initPoW, generate } from 'znn-typescript-sdk';
+import { generate } from 'znn-typescript-sdk';
 
-await initPoW();
-
-// Generate a PoW for a test hash
+// Generate a PoW for a test hash. The first call loads the module.
 const hash = 'a'.repeat(64); // 32-byte hash as hex
 const nonce = await generate(hash, 75000);
 
