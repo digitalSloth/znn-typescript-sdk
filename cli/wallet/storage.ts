@@ -69,12 +69,12 @@ export class Storage {
     }
 
     /**
-     * Copy a file from source to destination
+     * Copy a file from source to destination without overwriting an existing target
      */
     private static copyFile(sourcePath: string, destinationPath: string): void {
         const dir = path.dirname(destinationPath);
         Storage.ensureDirectory(dir);
-        fs.copyFileSync(sourcePath, destinationPath);
+        fs.copyFileSync(sourcePath, destinationPath, fs.constants.COPYFILE_EXCL);
     }
 
     // ===== Wallet-Specific Operations =====
@@ -210,7 +210,8 @@ export class Storage {
     }
 
     /**
-     * Export a wallet to a custom destination
+     * Export a wallet to a custom destination, rejecting an existing file. A
+     * directory gets the copy under the wallet's own file name.
      */
     public static exportWallet(address: string, destinationPath: string): void {
         const walletPath = Storage.getWalletPath();
@@ -225,7 +226,18 @@ export class Storage {
             throw new Error(`Wallet not found: ${address}`);
         }
 
-        Storage.copyFile(sourcePath, destinationPath);
+        const isDirectory = destinationPath.endsWith("/") || destinationPath.endsWith(path.sep) ||
+            (fs.existsSync(destinationPath) && fs.statSync(destinationPath).isDirectory());
+        const targetPath = isDirectory ? path.join(destinationPath, path.basename(sourcePath)) : destinationPath;
+
+        try {
+            Storage.copyFile(sourcePath, targetPath);
+        } catch (error) {
+            if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+                throw new Error(`File already exists: ${targetPath}`);
+            }
+            throw error;
+        }
     }
 
     /**

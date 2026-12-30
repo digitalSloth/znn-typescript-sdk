@@ -144,7 +144,7 @@ znn-cli wallet derive z1qqjnwjjpnue8xmmpanz6csze6tcmtzzdtfsww7 0 5 \
 
 ### Copy Wallet
 
-Copy a wallet file to a custom location.
+Copy a wallet file to a custom location. If `<newPath>` is a directory or ends with `/`, the copy keeps the wallet's file name. An existing file is never overwritten.
 
 ```bash
 znn-cli wallet copy <keyFileName> <newPath>

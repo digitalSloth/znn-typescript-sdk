@@ -1,5 +1,5 @@
 import { expect } from "chai";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Storage } from "../../../cli/wallet/storage.js";
@@ -79,5 +79,56 @@ describe("CLI wallet storage preservation", () => {
         expect(() => Storage.saveWallet("invalid-wallet", data))
             .to.throw("Synthetic serialization failure");
         expect(existsSync(join(directory, "invalid-wallet"))).to.equal(false);
+    });
+
+    describe("exportWallet", () => {
+        const wallet = Buffer.from("opaque bytes of the copied wallet\n");
+        const other = Buffer.from("opaque bytes of another wallet\n");
+
+        beforeEach(() => {
+            writeFileSync(join(directory, "my-wallet"), wallet);
+        });
+
+        it("copies a wallet to a new path and creates its directory", () => {
+            const target = join(directory, "backup", "copy");
+
+            Storage.exportWallet("my-wallet", target);
+
+            expect(readFileSync(target).equals(wallet)).to.equal(true);
+        });
+
+        it("rejects an existing file and preserves its bytes", () => {
+            const target = join(directory, "other-wallet");
+            writeFileSync(target, other);
+
+            expect(() => Storage.exportWallet("my-wallet", target))
+                .to.throw(`File already exists: ${target}`);
+            expect(readFileSync(target).equals(other)).to.equal(true);
+        });
+
+        it("copies into an existing directory under the wallet's file name", () => {
+            const backup = join(directory, "backup");
+            mkdirSync(backup);
+
+            Storage.exportWallet("my-wallet", backup);
+
+            expect(readFileSync(join(backup, "my-wallet")).equals(wallet)).to.equal(true);
+        });
+
+        it("creates the directory when the path ends with a slash", () => {
+            Storage.exportWallet("my-wallet", `${join(directory, "backup")}/`);
+
+            expect(readFileSync(join(directory, "backup", "my-wallet")).equals(wallet)).to.equal(true);
+        });
+
+        it("rejects an existing file inside the directory and preserves its bytes", () => {
+            const target = join(directory, "backup", "my-wallet");
+            mkdirSync(join(directory, "backup"));
+            writeFileSync(target, other);
+
+            expect(() => Storage.exportWallet("my-wallet", join(directory, "backup")))
+                .to.throw(`File already exists: ${target}`);
+            expect(readFileSync(target).equals(other)).to.equal(true);
+        });
     });
 });
