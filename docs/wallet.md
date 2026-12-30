@@ -127,8 +127,9 @@ for (let i = 0; i < 5; i++) {
 }
 ```
 
-**BIP44 Path:** `m/44'/73404'/0'/0/index`
+**BIP44 Path:** `m/44'/73404'/index'`
 - `73404` is Zenon's coin type
+- Every level is hardened
 
 ---
 
@@ -164,7 +165,9 @@ console.log('Signature:', signature.toString('hex'));
 ### Verify Signature
 
 ```javascript
-const isValid = keyPair.verify(signature, data);
+import { Crypto } from 'znn-typescript-sdk';
+
+const isValid = Crypto.verify(signature, data, keyPair.publicKey);
 console.log('Valid:', isValid); // true
 ```
 

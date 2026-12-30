@@ -124,7 +124,7 @@ Zenon.setPowBasePath('...');    // browser only — path to pow.js / pow.wasm
 | `KeyPair` | Single address with private key; used to sign transactions |
 | `KeyFile` | Encrypt/decrypt wallet JSON (Argon2id + AES-256-GCM) |
 
-BIP44 derivation path: `m/44'/73404'/0'/0/<index>`
+BIP44 derivation path: `m/44'/73404'/<index>'`
 
 ### Primitive Types
 
@@ -179,7 +179,7 @@ Development: `npm run cli:dev -- <command>`.
 
 ## Common Pitfalls
 
-- **WebSocket required for subscriptions and `zenon.send()`** — HTTP connections only support read-only ledger/stats calls.
+- **WebSocket required for subscriptions** — every other call, `zenon.send()` included, also works over HTTP.
 - **Always call `zenon.clearConnection()`** when done — especially in scripts (use `try/finally`).
 - **Embedded contract methods return `AccountBlockTemplate`, not a sent transaction** — you must call `zenon.send(block, keyPair)` to broadcast.
 - **PoW is generated automatically** by `zenon.send()` if the account lacks sufficient fused plasma.

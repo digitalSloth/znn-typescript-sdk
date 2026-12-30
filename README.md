@@ -116,10 +116,10 @@ These methods configure SDK-level settings and should be called before initializ
 
 ##### `Zenon.setNetworkID(networkId: number): void`
 
-Set the network ID for transaction signing. Default is `1`.
+Set the network ID. Default is `1`. The SDK only stores it: transactions do not contain it. To sign transactions for another network, use [`Zenon.setChainID`](#zenonsetchainidchainid-number-void).
 
 ```javascript
-Zenon.setNetworkID(3); // Set to testnet
+Zenon.setNetworkID(3);
 ```
 
 ##### `Zenon.getNetworkID(): number`
@@ -272,7 +272,7 @@ await zenon.initialize('wss://node.zenonhub.io:35998');
 await zenon.initialize('https://node.zenonhub.io:35997');
 ```
 
-`initialize` closes any connection the instance already holds before it connects. If the node does not answer within `timeout` (default 30 s), it rejects with `Error: Timeout after <n> seconds`, closes the socket, and clears `zenon.client`, so nothing keeps retrying the unreachable node.
+`initialize` closes any connection the instance already holds before it connects. If the node does not answer within `timeout` (default 30 s), it rejects with `Error: Timeout after <n> seconds`, closes the socket, and clears `zenon.client`, so nothing keeps retrying the unreachable node. This applies to WebSocket connections. For an HTTP URL, `initialize` sends no request, so it resolves even if the node is down, and the first request rejects instead.
 
 Each request waits up to `wsOptions.request_timeout` milliseconds for its reply (default 30000, `0` for no limit), on WebSocket and HTTP connections alike. On a WebSocket connection, a request also rejects when the connection drops or is closed before the reply arrives. On an HTTP connection, it also rejects when the connection fails after it was opened or the response is not a JSON-RPC reply, such as a proxy's 502 page. Such a rejection is a `ZnnClientException` with `outcomeUnknown` set to `true`. If `send` or `ledger.publishRawTransaction` rejects this way, the node may still have accepted the block: look it up with `ledger.getAccountBlockByHash(block.hash)` before sending it again. `outcomeUnknown` is `false` when the node replied with an error, or when the request could not have been sent. In Node.js that includes an HTTP connection that was refused or whose host did not resolve. A browser's `fetch` does not say why it failed, so there every failed HTTP request has `outcomeUnknown` set to `true`.
 
@@ -310,6 +310,8 @@ Sign and send a transaction. Automatically generates PoW if needed.
 const tx = await zenon.send(blockTemplate, keyPair);
 console.log('Hash:', tx.hash.toString());
 ```
+
+Send several transactions from one account one after another, and wait for each `send`. Every block builds on the account's previous one, so if you start them at the same time, the node accepts only one.
 
 `send` and `prepareBlock` first check `blockTemplate.amount` and convert it to a `bigint`. It must be a `bigint`, an integer `number`, or a decimal or `0x`-hex string from 0 to 2^256-1. Anything else, such as `-1`, `1.5` or `"1e3"`, throws a `ZnnAccountBlockException` with code `INVALID_TEMPLATE` before any request is sent. `zenon.prepareUnsigned` applies the same check.
 
