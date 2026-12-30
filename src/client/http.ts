@@ -1,12 +1,12 @@
 import { HTTPTransport, Client as OpenRpcClient, RequestManager } from "@open-rpc/client-js";
 import { Client as ClientInterface } from "./interfaces.js";
 import { ZnnClientException } from "./errors.js";
-import { DEFAULT_REQUEST_TIMEOUT } from "./timeout.js";
+import { DEFAULT_REQUEST_TIMEOUT, requestTimeoutDelay } from "./timeout.js";
 
 export interface HttpClientOptions {
     /**
      * Milliseconds a request waits for the node's reply before it rejects.
-     * 0 waits without a limit. Defaults to {@link DEFAULT_REQUEST_TIMEOUT}.
+     * 0 or Infinity waits without a limit. Defaults to {@link DEFAULT_REQUEST_TIMEOUT}.
      */
     request_timeout?: number;
 }
@@ -29,7 +29,7 @@ export class HttpClient implements ClientInterface {
     private readonly requestTimeout: number;
 
     constructor(private url: string, options?: HttpClientOptions) {
-        const timeout = options?.request_timeout ?? DEFAULT_REQUEST_TIMEOUT;
+        const timeout = requestTimeoutDelay(options?.request_timeout ?? DEFAULT_REQUEST_TIMEOUT);
         this.requestTimeout = timeout;
         // The signal also aborts reading the response body, and frees the
         // socket of a request that timed out.

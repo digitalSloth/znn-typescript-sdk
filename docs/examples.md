@@ -43,7 +43,7 @@ const wsOptions: WsClientOptions = {
   reconnect: true,           // Enable auto-reconnect
   reconnect_interval: 1000,  // 1 second between attempts
   max_reconnects: 0,         // 0 = unlimited attempts
-  request_timeout: 30000     // wait up to 30 seconds for each reply (0 = no limit)
+  request_timeout: 30000     // wait up to 30 seconds for each reply (0 or Infinity = no limit)
 };
 
 await zenon.initialize('wss://node.zenonhub.io:35998', 30000, wsOptions);
